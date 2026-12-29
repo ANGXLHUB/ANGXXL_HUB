@@ -1,7 +1,7 @@
 
 --==================================================
--- ANGELHUB MOBILE - DELTA
--- CUSTOM GUI | FLY | NOCLIP | SPEED
+-- ANGELHUB MOBILE V2
+-- CUSTOM GUI | DELTA
 --==================================================
 
 local Players = game:GetService("Players")
@@ -12,9 +12,8 @@ local HttpService = game:GetService("HttpService")
 local LP = Players.LocalPlayer
 local PG = LP:WaitForChild("PlayerGui")
 
-if PG:FindFirstChild("ANGELHUB") then
-    PG.ANGELHUB:Destroy()
-end
+local old = PG:FindFirstChild("ANGELHUB")
+if old then old:Destroy() end
 
 local Fly = false
 local Noclip = false
@@ -23,42 +22,60 @@ local FlySpeed = 50
 local WalkSpeed = 32
 local moving = {}
 local oldCollisions = {}
+local velocity, attachment
 
--- GUI
+-- GUI PRINCIPAL
 local GUI = Instance.new("ScreenGui")
 GUI.Name = "ANGELHUB"
 GUI.ResetOnSpawn = false
 GUI.Parent = PG
 
+-- BOTON FLOTANTE
+local Open = Instance.new("TextButton")
+Open.Size = UDim2.fromOffset(55,55)
+Open.Position = UDim2.new(0,15,0.4,0)
+Open.Text = "AH"
+Open.TextSize = 20
+Open.Font = Enum.Font.GothamBold
+Open.TextColor3 = Color3.new(1,1,1)
+Open.BackgroundColor3 = Color3.fromRGB(130,35,220)
+Open.Parent = GUI
+Instance.new("UICorner",Open).CornerRadius = UDim.new(1,0)
+
+-- MENU
 local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(250,390)
-Main.Position = UDim2.new(0.5,-125,0.5,-195)
+Main.Size = UDim2.fromOffset(250,370)
+Main.Position = UDim2.new(0.5,-125,0.5,-185)
 Main.BackgroundColor3 = Color3.fromRGB(20,20,28)
+Main.Visible = false
 Main.Active = true
 Main.Draggable = true
 Main.Parent = GUI
-
 Instance.new("UICorner",Main).CornerRadius = UDim.new(0,12)
 
 local Header = Instance.new("TextLabel")
 Header.Size = UDim2.new(1,0,0,42)
 Header.BackgroundColor3 = Color3.fromRGB(130,35,220)
-Header.Text = "ANGELHUB"
+Header.Text = "ANGELHUB MOBILE"
 Header.TextColor3 = Color3.new(1,1,1)
-Header.TextSize = 21
+Header.TextSize = 18
 Header.Font = Enum.Font.GothamBold
 Header.Parent = Main
 
-local function button(parent,text,pos,size,callback)
+Open.MouseButton1Click:Connect(function()
+    Main.Visible = not Main.Visible
+end)
+
+local function button(name,y,callback)
     local b = Instance.new("TextButton")
-    b.Size = size
-    b.Position = pos
-    b.Text = text
+    b.Size = UDim2.new(1,-20,0,34)
+    b.Position = UDim2.fromOffset(10,y)
+    b.Text = name
     b.TextColor3 = Color3.new(1,1,1)
     b.BackgroundColor3 = Color3.fromRGB(45,45,60)
     b.Font = Enum.Font.GothamBold
     b.TextSize = 14
-    b.Parent = parent
+    b.Parent = Main
     Instance.new("UICorner",b).CornerRadius = UDim.new(0,7)
     b.MouseButton1Click:Connect(callback)
     return b
@@ -66,23 +83,21 @@ end
 
 local function toggle(name,y,callback)
     local state = false
-    local b = button(Main,name..": OFF",
-        UDim2.fromOffset(10,y),
-        UDim2.new(1,-20,0,34),function()
-            state = not state
-            b.Text = name..": "..(state and "ON" or "OFF")
-            callback(state)
-        end)
+    local b
+    b = button(name..": OFF",y,function()
+        state = not state
+        b.Text = name..": "..(state and "ON" or "OFF")
+        callback(state)
+    end)
 end
 
--- FLY CONTROLS
+-- CONTROLES FLY
 local FlyGui = Instance.new("Frame")
 FlyGui.Size = UDim2.fromOffset(190,190)
 FlyGui.Position = UDim2.new(1,-200,1,-210)
 FlyGui.BackgroundColor3 = Color3.fromRGB(20,20,28)
 FlyGui.Visible = false
 FlyGui.Parent = GUI
-
 Instance.new("UICorner",FlyGui).CornerRadius = UDim.new(0,12)
 
 local directions = {
@@ -99,22 +114,24 @@ for _,data in ipairs(directions) do
     b.Size = UDim2.fromOffset(75,48)
     b.Position = UDim2.fromOffset(data[3],data[4])
     b.Text = data[1]
-    b.TextSize = 18
+    b.TextSize = 17
     b.Font = Enum.Font.GothamBold
     b.TextColor3 = Color3.new(1,1,1)
     b.BackgroundColor3 = Color3.fromRGB(90,35,160)
     b.Parent = FlyGui
 
-    b.MouseButton1Down:Connect(function()
-        moving[data[2]] = true
+    b.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            moving[data[2]] = true
+        end
     end)
 
-    b.MouseButton1Up:Connect(function()
-        moving[data[2]] = false
-    end)
-
-    b.TouchEnded:Connect(function()
-        moving[data[2]] = false
+    b.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            moving[data[2]] = false
+        end
     end)
 end
 
@@ -136,108 +153,69 @@ toggle("Speed",137,function(v)
 end)
 
 local Info = Instance.new("TextLabel")
-Info.Size = UDim2.new(1,-20,0,55)
+Info.Size = UDim2.new(1,-20,0,50)
 Info.Position = UDim2.fromOffset(10,180)
 Info.BackgroundTransparency = 1
 Info.TextColor3 = Color3.new(1,1,1)
 Info.TextSize = 12
+Info.Font = Enum.Font.Gotham
 Info.Parent = Main
 
 local FPS = Instance.new("TextLabel")
 FPS.Size = UDim2.new(1,-20,0,25)
-FPS.Position = UDim2.fromOffset(10,235)
+FPS.Position = UDim2.fromOffset(10,230)
 FPS.BackgroundTransparency = 1
 FPS.TextColor3 = Color3.fromRGB(0,255,150)
 FPS.TextSize = 14
 FPS.Parent = Main
 
-button(Main,"Guardar configuración",
-    UDim2.fromOffset(10,275),
-    UDim2.new(1,-20,0,32),function()
-        if writefile then
-            writefile("AngelHub_Config.json",
-                HttpService:JSONEncode({
-                    Fly = Fly,
-                    Noclip = Noclip,
-                    Speed = Speed
-                }))
-        end
+local function saveConfig()
+    if type(writefile) == "function" then
+        writefile("AngelHub_Config.json",HttpService:JSONEncode({
+            Fly = Fly,
+            Noclip = Noclip,
+            Speed = Speed
+        }))
+    end
+end
+
+local function loadConfig()
+    if type(readfile) ~= "function"
+    or type(isfile) ~= "function"
+    or not isfile("AngelHub_Config.json") then
+        return
+    end
+
+    local ok,data = pcall(function()
+        return HttpService:JSONDecode(readfile("AngelHub_Config.json"))
     end)
 
-button(Main,"Cerrar menú",
-    UDim2.fromOffset(10,315),
-    UDim2.new(1,-20,0,32),function()
+    if ok and type(data) == "table" then
         Fly = false
-        Noclip = false
-        FlyGui:Destroy()
-        GUI:Destroy()
-    end)
+        Noclip = data.Noclip == true
+        Speed = data.Speed == true
 
--- MOVIMIENTO FLY
-local velocity
-local attachment
-
-RunService.Heartbeat:Connect(function()
-    local char = LP.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-    if not root or not hum then return end
-
-    if Fly then
-        if not velocity then
-            attachment = Instance.new("Attachment",root)
-            velocity = Instance.new("LinearVelocity")
-            velocity.Attachment0 = attachment
-            velocity.MaxForce = math.huge
-            velocity.RelativeTo = Enum.ActuatorRelativeTo.World
-            velocity.Parent = root
-        end
-
-        hum.PlatformStand = true
-
-        local camera = workspace.CurrentCamera
-        local dir = Vector3.zero
-
-        if moving.Forward then dir += camera.CFrame.LookVector end
-        if moving.Backward then dir -= camera.CFrame.LookVector end
-        if moving.Right then dir += camera.CFrame.RightVector end
-        if moving.Left then dir -= camera.CFrame.RightVector end
-        if moving.Up then dir += Vector3.yAxis end
-        if moving.Down then dir -= Vector3.yAxis end
-
-        velocity.VectorVelocity =
-            dir.Magnitude > 0 and dir.Unit * FlySpeed or Vector3.zero
-    else
-        if velocity then
-            velocity:Destroy()
-            attachment:Destroy()
-            velocity = nil
-            attachment = nil
-        end
-        hum.PlatformStand = false
+        local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+        if h then h.WalkSpeed = Speed and WalkSpeed or 16 end
     end
+end
 
-    for _,part in ipairs(char:GetDescendants()) do
-        if part:IsA("BasePart") then
-            if Noclip then
-                if oldCollisions[part] == nil then
-                    oldCollisions[part] = part.CanCollide
-                end
-                part.CanCollide = false
-            elseif oldCollisions[part] ~= nil then
-                part.CanCollide = oldCollisions[part]
-                oldCollisions[part] = nil
-            end
-        end
-    end
+button("Guardar configuración",275,saveConfig)
+button("Cargar configuración",315,loadConfig)
+
+button("Cerrar menú",355,function()
+    Fly = false
+    Noclip = false
+    Speed = false
+    GUI:Destroy()
 end)
 
--- FPS E INFORMACIÓN
-local frames = 0
-local elapsed = 0
+-- FPS
+local frames,elapsed = 0,0
 
 RunService.RenderStepped:Connect(function(dt)
+    if not GUI.Parent then return end
+
     frames += 1
     elapsed += dt
 
@@ -250,9 +228,9 @@ RunService.RenderStepped:Connect(function(dt)
     local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
     if hum then
         Info.Text = "Jugador: "..LP.Name..
-            "\nVida: "..math.floor(hum.Health)..
-            "\nVelocidad: "..math.floor(hum.WalkSpeed)
+        "\nVida: "..math.floor(hum.Health)..
+        "\nVelocidad: "..math.floor(hum.WalkSpeed)
     end
 end)
 
-print("ANGELHUB FUNCIONA")
+print("ANGELHUB MOBILE V2 CARGADO")
