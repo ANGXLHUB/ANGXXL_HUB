@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local LP = Players.LocalPlayer
 
+-- RAYFIELD
 local Rayfield = loadstring(game:HttpGet(
     "https://sirius.menu/rayfield"
 ))()
@@ -30,39 +31,57 @@ local Move = Window:CreateTab("Movimiento", 4483362458)
 local Info = Window:CreateTab("Personaje", 4483362458)
 local Config = Window:CreateTab("Configuración", 4483362458)
 
+-- VARIABLES
 local Noclip = false
 local Speed = false
 local WalkSpeed = 32
 
 local OriginalCollisions = {}
-local Connection
+local OriginalWalkSpeed = nil
+local CurrentHumanoid = nil
+local NoclipConnection = nil
+local SpeedConnection = nil
 
 local function Character()
     return LP.Character
 end
 
+local function GetHumanoid()
+    local c = Character()
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+-- PRINCIPAL
 Main:CreateParagraph({
     Title = "ANGELHUB OFFICIAL",
     Content = "Bienvenido a ANGELHUB. Rayfield Edition."
 })
 
--- NOCLIP
-
+-- RESTAURAR COLISIONES
 local function RestoreCollisions()
     for part, original in pairs(OriginalCollisions) do
         if part and part.Parent then
             part.CanCollide = original
         end
     end
+
     table.clear(OriginalCollisions)
 end
 
-local function StartNoclip()
-    if Connection then
-        Connection:Disconnect()
+-- NOCLIP
+local function StopNoclip()
+    if NoclipConnection then
+        NoclipConnection:Disconnect()
+        NoclipConnection = nil
     end
 
-    Connection = RunService.Stepped:Connect(function()
+    RestoreCollisions()
+end
+
+local function StartNoclip()
+    StopNoclip()
+
+    NoclipConnection = RunService.Stepped:Connect(function()
         if not Noclip then return end
 
         local c = Character()
@@ -73,6 +92,7 @@ local function StartNoclip()
                 if OriginalCollisions[part] == nil then
                     OriginalCollisions[part] = part.CanCollide
                 end
+
                 part.CanCollide = false
             end
         end
@@ -82,28 +102,64 @@ end
 Move:CreateToggle({
     Name = "Noclip",
     CurrentValue = false,
-    Callback = function(v)
-        Noclip = v
+    Callback = function(value)
+        Noclip = value
 
-        if v then
+        if Noclip then
             StartNoclip()
         else
-            if Connection then
-                Connection:Disconnect()
-                Connection = nil
-            end
-            RestoreCollisions()
+            StopNoclip()
         end
     end
 })
 
 -- SPEED
+local function StopSpeed()
+    Speed = false
+
+    if SpeedConnection then
+        SpeedConnection:Disconnect()
+        SpeedConnection = nil
+    end
+
+    if CurrentHumanoid and CurrentHumanoid.Parent
+        and OriginalWalkSpeed then
+        CurrentHumanoid.WalkSpeed = OriginalWalkSpeed
+    end
+
+    OriginalWalkSpeed = nil
+    CurrentHumanoid = nil
+end
+
+local function StartSpeed()
+    StopSpeed()
+
+    local h = GetHumanoid()
+    if not h then return end
+
+    CurrentHumanoid = h
+    OriginalWalkSpeed = h.WalkSpeed
+    Speed = true
+
+    SpeedConnection = RunService.Heartbeat:Connect(function()
+        if not Speed then return end
+
+        local humanoid = GetHumanoid()
+        if humanoid and humanoid == CurrentHumanoid then
+            humanoid.WalkSpeed = WalkSpeed
+        end
+    end)
+end
 
 Move:CreateToggle({
     Name = "Speed",
     CurrentValue = false,
-    Callback = function(v)
-        Speed = v
+    Callback = function(value)
+        if value then
+            StartSpeed()
+        else
+            StopSpeed()
+        end
     end
 })
 
@@ -112,46 +168,36 @@ Move:CreateSlider({
     Range = {16, 150},
     Increment = 1,
     CurrentValue = 32,
-    Callback = function(v)
-        WalkSpeed = v
+    Callback = function(value)
+        WalkSpeed = value
     end
 })
 
-RunService.Heartbeat:Connect(function()
-    local c = Character()
-    if not c then return end
-
-    local h = c:FindFirstChildOfClass("Humanoid")
-    if not h then return end
-
-    if Speed then
-        h.WalkSpeed = WalkSpeed
-    end
-end)
-
--- PERSONAJE
-
+-- INFORMACIÓN
 Info:CreateButton({
     Name = "Actualizar información",
     Callback = function()
-        local c = Character()
-        if not c then return end
+        local h = GetHumanoid()
 
-        local h = c:FindFirstChildOfClass("Humanoid")
+        if not h then
+            Rayfield:Notify({
+                Title = "ANGELHUB",
+                Content = "Personaje no encontrado.",
+                Duration = 4
+            })
+            return
+        end
 
         Rayfield:Notify({
             Title = "ANGELHUB",
-            Content = "Vida: " ..
-                (h and math.floor(h.Health) or 0) ..
-                " | Velocidad: " ..
-                (h and h.WalkSpeed or 0),
+            Content = "Vida: " .. math.floor(h.Health)
+                .. " | Velocidad: " .. h.WalkSpeed,
             Duration = 5
         })
     end
 })
 
 -- CONFIGURACIÓN
-
 Config:CreateButton({
     Name = "Guardar configuración",
     Callback = function()
@@ -166,10 +212,20 @@ Config:CreateButton({
     end
 })
 
+-- RESPAWN
 LP.CharacterAdded:Connect(function()
-    table.clear(OriginalCollisions)
+    StopNoclip()
+    StopSpeed()
+
+    if Noclip then
+        task.wait(1)
+        if Noclip then
+            StartNoclip()
+        end
+    end
 end)
 
+-- CIERRE
 Rayfield:Notify({
     Title = "ANGELHUB OFFICIAL",
     Content = "Rayfield cargado correctamente.",
