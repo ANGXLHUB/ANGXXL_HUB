@@ -30,61 +30,74 @@ local Move = Window:CreateTab("Movimiento", 4483362458)
 local Info = Window:CreateTab("Personaje", 4483362458)
 local Config = Window:CreateTab("Configuración", 4483362458)
 
-local Fly = false
 local Noclip = false
 local Speed = false
-local FlySpeed = 50
 local WalkSpeed = 32
+
+local OriginalCollisions = {}
+local Connection
 
 local function Character()
     return LP.Character
 end
-
--- PRINCIPAL
 
 Main:CreateParagraph({
     Title = "ANGELHUB OFFICIAL",
     Content = "Bienvenido a ANGELHUB. Rayfield Edition."
 })
 
--- MOVIMIENTO
+-- NOCLIP
 
-Move:CreateToggle({
-    Name = "Fly",
-    CurrentValue = false,
-    Callback = function(v)
-        Fly = v
-        if not v then
-            local c = Character()
-            if c then
-                local h = c:FindFirstChildOfClass("Humanoid")
-                if h then h.PlatformStand = false end
-                local root = c:FindFirstChild("HumanoidRootPart")
-                if root then
-                    root.AssemblyLinearVelocity = Vector3.zero
-                end
-            end
+local function RestoreCollisions()
+    for part, original in pairs(OriginalCollisions) do
+        if part and part.Parent then
+            part.CanCollide = original
         end
     end
-})
+    table.clear(OriginalCollisions)
+end
 
-Move:CreateSlider({
-    Name = "Fly Speed",
-    Range = {10, 150},
-    Increment = 5,
-    CurrentValue = 50,
-    Callback = function(v)
-        FlySpeed = v
+local function StartNoclip()
+    if Connection then
+        Connection:Disconnect()
     end
-})
+
+    Connection = RunService.Stepped:Connect(function()
+        if not Noclip then return end
+
+        local c = Character()
+        if not c then return end
+
+        for _, part in ipairs(c:GetDescendants()) do
+            if part:IsA("BasePart") then
+                if OriginalCollisions[part] == nil then
+                    OriginalCollisions[part] = part.CanCollide
+                end
+                part.CanCollide = false
+            end
+        end
+    end)
+end
 
 Move:CreateToggle({
     Name = "Noclip",
     CurrentValue = false,
     Callback = function(v)
         Noclip = v
+
+        if v then
+            StartNoclip()
+        else
+            if Connection then
+                Connection:Disconnect()
+                Connection = nil
+            end
+            RestoreCollisions()
+        end
     end
 })
+
+-- SPEED
 
 Move:CreateToggle({
     Name = "Speed",
@@ -104,26 +117,15 @@ Move:CreateSlider({
     end
 })
 
--- MOTOR DE MOVIMIENTO
-
-RunService.Stepped:Connect(function()
+RunService.Heartbeat:Connect(function()
     local c = Character()
     if not c then return end
 
     local h = c:FindFirstChildOfClass("Humanoid")
-    local root = c:FindFirstChild("HumanoidRootPart")
-    if not h or not root then return end
+    if not h then return end
 
     if Speed then
         h.WalkSpeed = WalkSpeed
-    end
-
-    if Noclip then
-        for _, part in ipairs(c:GetDescendants()) do
-            if part:IsA("BasePart") then
-                part.CanCollide = false
-            end
-        end
     end
 end)
 
@@ -133,29 +135,16 @@ Info:CreateButton({
     Name = "Actualizar información",
     Callback = function()
         local c = Character()
-        if c then
-            local h = c:FindFirstChildOfClass("Humanoid")
-            local root = c:FindFirstChild("HumanoidRootPart")
+        if not c then return end
 
-            Rayfield:Notify({
-                Title = "ANGELHUB",
-                Content = "Vida: " ..
-                    (h and math.floor(h.Health) or 0) ..
-                    " | Velocidad: " ..
-                    (h and h.WalkSpeed or 0),
-                Duration = 5
-            })
-        end
-    end
-})
+        local h = c:FindFirstChildOfClass("Humanoid")
 
-Info:CreateButton({
-    Name = "Mostrar FPS",
-    Callback = function()
         Rayfield:Notify({
             Title = "ANGELHUB",
-            Content = "FPS: " ..
-                math.floor(1 / RunService.RenderStepped:Wait()),
+            Content = "Vida: " ..
+                (h and math.floor(h.Health) or 0) ..
+                " | Velocidad: " ..
+                (h and h.WalkSpeed or 0),
             Duration = 5
         })
     end
@@ -176,6 +165,10 @@ Config:CreateButton({
         Rayfield:LoadConfiguration()
     end
 })
+
+LP.CharacterAdded:Connect(function()
+    table.clear(OriginalCollisions)
+end)
 
 Rayfield:Notify({
     Title = "ANGELHUB OFFICIAL",
