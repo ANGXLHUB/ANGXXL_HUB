@@ -27,12 +27,19 @@ end
 
 _G.AngelHubCleanup = function()
     running = false
+
     for _, connection in ipairs(connections) do
-        pcall(function() connection:Disconnect() end)
+        pcall(function()
+            connection:Disconnect()
+        end)
     end
+
     for _, object in pairs(espObjects) do
-        pcall(function() object:Destroy() end)
+        pcall(function()
+            object:Destroy()
+        end)
     end
+
     local old = PG:FindFirstChild("AngelHub")
     if old then old:Destroy() end
 end
@@ -64,8 +71,10 @@ local knownRoles = {
 
 local function normalize(value)
     if value == nil then return nil end
+
     local s = string.lower(tostring(value))
     s = s:match("^%s*(.-)%s*$")
+
     return knownRoles[s]
 end
 
@@ -75,6 +84,7 @@ local function getPlayerRole(player)
 
         for name, value in pairs(object:GetAttributes()) do
             local key = string.lower(name)
+
             if key:find("role") or key:find("rol") then
                 local result = normalize(value)
                 if result then return result end
@@ -83,12 +93,14 @@ local function getPlayerRole(player)
 
         for _, item in ipairs(object:GetDescendants()) do
             local key = string.lower(item.Name)
+
             if (
                 key == "role"
                 or key == "rol"
                 or key == "rolename"
                 or key == "currentrole"
             ) and item:IsA("ValueBase") then
+
                 local result = normalize(item.Value)
                 if result then return result end
             end
@@ -111,7 +123,9 @@ local settings = {
     SpeedValue = 24
 }
 
+-- SPEED RESTORATION
 local originalSpeed = nil
+local speedHumanoid = nil
 
 --==================================================
 -- GUI
@@ -141,6 +155,7 @@ local function button(parent, text, position, size)
     b.AutoButtonColor = true
     b.Parent = parent
     corner(b, 8)
+
     return b
 end
 
@@ -186,7 +201,8 @@ header.TextXAlignment = Enum.TextXAlignment.Left
 header.Parent = main
 
 local close = button(
-    main, "X",
+    main,
+    "X",
     UDim2.new(1, -40, 0, 7),
     UDim2.fromOffset(30, 28)
 )
@@ -210,6 +226,7 @@ local startPosition
 track(header.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.Touch
         or input.UserInputType == Enum.UserInputType.MouseButton1 then
+
         dragging = true
         dragStart = input.Position
         startPosition = main.Position
@@ -236,6 +253,7 @@ end))
 track(UIS.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.Touch
         or input.UserInputType == Enum.UserInputType.MouseButton1 then
+
         dragging = false
     end
 end))
@@ -260,6 +278,7 @@ status.Parent = main
 
 local function removeESP(player)
     local object = espObjects[player]
+
     if object then
         object:Destroy()
         espObjects[player] = nil
@@ -275,6 +294,7 @@ local function updateESP(player)
     end
 
     local character = player.Character
+
     if not character then
         removeESP(player)
         return
@@ -310,10 +330,12 @@ local function updateESP(player)
     end
 
     local label = billboard:FindFirstChild("Info")
+
     if label then
         local role = getPlayerRole(player)
 
         label.Text = player.Name
+
         if settings.Roles then
             label.Text = player.Name .. "\nRol: " .. role
         end
@@ -390,54 +412,59 @@ speedLabel.TextSize = 13
 speedLabel.Parent = main
 
 local minus = button(
-    main, "-",
+    main,
+    "-",
     UDim2.fromOffset(25, 250),
     UDim2.fromOffset(55, 32)
 )
 
 local plus = button(
-    main, "+",
+    main,
+    "+",
     UDim2.new(1, -80, 0, 250),
     UDim2.fromOffset(55, 32)
 )
 
 minus.MouseButton1Click:Connect(function()
     settings.SpeedValue = math.max(
-        16, settings.SpeedValue - 2
+        16,
+        settings.SpeedValue - 2
     )
+
     speedLabel.Text = "Velocidad: " .. settings.SpeedValue
 end)
 
 plus.MouseButton1Click:Connect(function()
     settings.SpeedValue = math.min(
-        50, settings.SpeedValue + 2
+        50,
+        settings.SpeedValue + 2
     )
+
     speedLabel.Text = "Velocidad: " .. settings.SpeedValue
 end)
 
+-- SPEED TOGGLE AND RESTORATION
+
 local function setSpeed(enabled)
-    local character = LP.Character
-    local humanoid = character
-        and character:FindFirstChildOfClass("Humanoid")
+    settings.Speed = enabled
 
-    if not humanoid then return end
+    if not enabled then
+        if speedHumanoid and originalSpeed then
+            pcall(function()
+                speedHumanoid.WalkSpeed = originalSpeed
+            end)
+        end
 
-    if enabled then
-        originalSpeed = humanoid.WalkSpeed
-    elseif originalSpeed then
-        humanoid.WalkSpeed = originalSpeed
         originalSpeed = nil
+        speedHumanoid = nil
     end
+
+    speedButton.Text = "SPEED: "
+        .. (enabled and "ON" or "OFF")
 end
 
 speedButton.MouseButton1Click:Connect(function()
-    settings.Speed = not settings.Speed
-    speedButton.Text = "SPEED: "
-        .. (settings.Speed and "ON" or "OFF")
-
-    if not settings.Speed then
-        setSpeed(false)
-    end
+    setSpeed(not settings.Speed)
 end)
 
 --==================================================
@@ -463,6 +490,7 @@ local function setupPlayer(player)
 
     track(player.CharacterAdded:Connect(function()
         task.wait(1)
+
         if running and settings.ESP then
             updateESP(player)
         end
@@ -494,7 +522,7 @@ task.spawn(function()
 end)
 
 --==================================================
--- SPEED LOOP
+-- SPEED LOOP - FIXED
 --==================================================
 
 track(RunService.Heartbeat:Connect(function()
@@ -504,9 +532,15 @@ track(RunService.Heartbeat:Connect(function()
     local humanoid = character
         and character:FindFirstChildOfClass("Humanoid")
 
-    if humanoid then
-        humanoid.WalkSpeed = settings.SpeedValue
+    if not humanoid then return end
+
+    -- Detect respawn or new humanoid
+    if speedHumanoid ~= humanoid then
+        speedHumanoid = humanoid
+        originalSpeed = humanoid.WalkSpeed
     end
+
+    humanoid.WalkSpeed = settings.SpeedValue
 end))
 
 status.Text = "ANGELHUB CARGADO"
