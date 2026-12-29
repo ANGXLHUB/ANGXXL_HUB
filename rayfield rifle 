@@ -1,466 +1,258 @@
 
 --==================================================
--- ANGELHUB - RAYFIELD RIFLE
--- Fly | Speed | Auto Aim | Character Info | FPS | Config
--- SIN AUTO SHOOT | SIN AUTO ASSIST
+-- ANGELHUB MOBILE - DELTA
+-- CUSTOM GUI | FLY | NOCLIP | SPEED
 --==================================================
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
 
 local LP = Players.LocalPlayer
+local PG = LP:WaitForChild("PlayerGui")
 
--- VARIABLES
-local AutoAim = false
-local TeamCheck = true
-local AimPart = "Head"
-local AimFOV = 120
+if PG:FindFirstChild("ANGELHUB") then
+    PG.ANGELHUB:Destroy()
+end
 
-local FlyEnabled = false
-local SpeedEnabled = false
+local Fly = false
+local Noclip = false
+local Speed = false
 local FlySpeed = 50
 local WalkSpeed = 32
+local moving = {}
+local oldCollisions = {}
 
-local FPS = 0
-local Frames = 0
-local LastTime = os.clock()
+-- GUI
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "ANGELHUB"
+GUI.ResetOnSpawn = false
+GUI.Parent = PG
 
-local FlyConnection
-local FlyVelocity
-local FlyGyro
-local OriginalSpeed
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(250,390)
+Main.Position = UDim2.new(0.5,-125,0.5,-195)
+Main.BackgroundColor3 = Color3.fromRGB(20,20,28)
+Main.Active = true
+Main.Draggable = true
+Main.Parent = GUI
 
--- RAYFIELD
-local Rayfield = loadstring(game:HttpGet(
-    "https://sirius.menu/rayfield"
-))()
+Instance.new("UICorner",Main).CornerRadius = UDim.new(0,12)
 
-local Window = Rayfield:CreateWindow({
-    Name = "ANGELHUB | RIFLE",
-    LoadingTitle = "ANGELHUB",
-    LoadingSubtitle = "Rayfield Edition",
-    ConfigurationSaving = {
-        Enabled = false
-    },
-    KeySystem = false
-})
+local Header = Instance.new("TextLabel")
+Header.Size = UDim2.new(1,0,0,42)
+Header.BackgroundColor3 = Color3.fromRGB(130,35,220)
+Header.Text = "ANGELHUB"
+Header.TextColor3 = Color3.new(1,1,1)
+Header.TextSize = 21
+Header.Font = Enum.Font.GothamBold
+Header.Parent = Main
 
-local Tab = Window:CreateTab("RIFLE", 4483362458)
-local Info = Window:CreateTab("INFO PERSONAJE", 4483362458)
-local Config = Window:CreateTab("CONFIG", 4483362458)
-
---==================================================
--- CHARACTER
---==================================================
-
-local function GetCharacter()
-    local char = LP.Character
-    if not char then return end
-
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    local root = char:FindFirstChild("HumanoidRootPart")
-
-    if hum and root then
-        return char, hum, root
-    end
+local function button(parent,text,pos,size,callback)
+    local b = Instance.new("TextButton")
+    b.Size = size
+    b.Position = pos
+    b.Text = text
+    b.TextColor3 = Color3.new(1,1,1)
+    b.BackgroundColor3 = Color3.fromRGB(45,45,60)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 14
+    b.Parent = parent
+    Instance.new("UICorner",b).CornerRadius = UDim.new(0,7)
+    b.MouseButton1Click:Connect(callback)
+    return b
 end
 
---==================================================
--- FLY
---==================================================
-
-local function StopFly()
-    FlyEnabled = false
-
-    if FlyConnection then
-        FlyConnection:Disconnect()
-        FlyConnection = nil
-    end
-
-    if FlyVelocity then
-        FlyVelocity:Destroy()
-        FlyVelocity = nil
-    end
-
-    if FlyGyro then
-        FlyGyro:Destroy()
-        FlyGyro = nil
-    end
+local function toggle(name,y,callback)
+    local state = false
+    local b = button(Main,name..": OFF",
+        UDim2.fromOffset(10,y),
+        UDim2.new(1,-20,0,34),function()
+            state = not state
+            b.Text = name..": "..(state and "ON" or "OFF")
+            callback(state)
+        end)
 end
 
-local function StartFly()
-    StopFly()
-    FlyEnabled = true
+-- FLY CONTROLS
+local FlyGui = Instance.new("Frame")
+FlyGui.Size = UDim2.fromOffset(190,190)
+FlyGui.Position = UDim2.new(1,-200,1,-210)
+FlyGui.BackgroundColor3 = Color3.fromRGB(20,20,28)
+FlyGui.Visible = false
+FlyGui.Parent = GUI
 
-    local char, hum, root = GetCharacter()
-    if not root then
-        FlyEnabled = false
-        return
-    end
+Instance.new("UICorner",FlyGui).CornerRadius = UDim.new(0,12)
 
-    FlyVelocity = Instance.new("BodyVelocity")
-    FlyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
-    FlyVelocity.Velocity = Vector3.zero
-    FlyVelocity.Parent = root
+local directions = {
+    {"↑","Forward",55,5},
+    {"↓","Backward",55,125},
+    {"←","Left",5,65},
+    {"→","Right",105,65},
+    {"UP","Up",5,5},
+    {"DOWN","Down",105,125}
+}
 
-    FlyGyro = Instance.new("BodyGyro")
-    FlyGyro.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
-    FlyGyro.P = 10000
-    FlyGyro.CFrame = workspace.CurrentCamera.CFrame
-    FlyGyro.Parent = root
+for _,data in ipairs(directions) do
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(75,48)
+    b.Position = UDim2.fromOffset(data[3],data[4])
+    b.Text = data[1]
+    b.TextSize = 18
+    b.Font = Enum.Font.GothamBold
+    b.TextColor3 = Color3.new(1,1,1)
+    b.BackgroundColor3 = Color3.fromRGB(90,35,160)
+    b.Parent = FlyGui
 
-    FlyConnection = RunService.RenderStepped:Connect(function()
-        if not FlyEnabled or not root.Parent then
-            StopFly()
-            return
+    b.MouseButton1Down:Connect(function()
+        moving[data[2]] = true
+    end)
+
+    b.MouseButton1Up:Connect(function()
+        moving[data[2]] = false
+    end)
+
+    b.TouchEnded:Connect(function()
+        moving[data[2]] = false
+    end)
+end
+
+-- BOTONES
+toggle("Fly",55,function(v)
+    Fly = v
+    FlyGui.Visible = v
+    moving = {}
+end)
+
+toggle("Noclip",96,function(v)
+    Noclip = v
+end)
+
+toggle("Speed",137,function(v)
+    Speed = v
+    local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+    if h then h.WalkSpeed = v and WalkSpeed or 16 end
+end)
+
+local Info = Instance.new("TextLabel")
+Info.Size = UDim2.new(1,-20,0,55)
+Info.Position = UDim2.fromOffset(10,180)
+Info.BackgroundTransparency = 1
+Info.TextColor3 = Color3.new(1,1,1)
+Info.TextSize = 12
+Info.Parent = Main
+
+local FPS = Instance.new("TextLabel")
+FPS.Size = UDim2.new(1,-20,0,25)
+FPS.Position = UDim2.fromOffset(10,235)
+FPS.BackgroundTransparency = 1
+FPS.TextColor3 = Color3.fromRGB(0,255,150)
+FPS.TextSize = 14
+FPS.Parent = Main
+
+button(Main,"Guardar configuración",
+    UDim2.fromOffset(10,275),
+    UDim2.new(1,-20,0,32),function()
+        if writefile then
+            writefile("AngelHub_Config.json",
+                HttpService:JSONEncode({
+                    Fly = Fly,
+                    Noclip = Noclip,
+                    Speed = Speed
+                }))
         end
+    end)
+
+button(Main,"Cerrar menú",
+    UDim2.fromOffset(10,315),
+    UDim2.new(1,-20,0,32),function()
+        Fly = false
+        Noclip = false
+        FlyGui:Destroy()
+        GUI:Destroy()
+    end)
+
+-- MOVIMIENTO FLY
+local velocity
+local attachment
+
+RunService.Heartbeat:Connect(function()
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+    if not root or not hum then return end
+
+    if Fly then
+        if not velocity then
+            attachment = Instance.new("Attachment",root)
+            velocity = Instance.new("LinearVelocity")
+            velocity.Attachment0 = attachment
+            velocity.MaxForce = math.huge
+            velocity.RelativeTo = Enum.ActuatorRelativeTo.World
+            velocity.Parent = root
+        end
+
+        hum.PlatformStand = true
 
         local camera = workspace.CurrentCamera
-        local move = hum.MoveDirection
+        local dir = Vector3.zero
 
-        if move.Magnitude > 0 then
-            FlyVelocity.Velocity = (
-                move * FlySpeed
-            ) + Vector3.new(
-                0,
-                camera.CFrame.LookVector.Y * FlySpeed,
-                0
-            )
-        else
-            FlyVelocity.Velocity = Vector3.zero
-        end
+        if moving.Forward then dir += camera.CFrame.LookVector end
+        if moving.Backward then dir -= camera.CFrame.LookVector end
+        if moving.Right then dir += camera.CFrame.RightVector end
+        if moving.Left then dir -= camera.CFrame.RightVector end
+        if moving.Up then dir += Vector3.yAxis end
+        if moving.Down then dir -= Vector3.yAxis end
 
-        FlyGyro.CFrame = camera.CFrame
-    end)
-end
-
---==================================================
--- SPEED
---==================================================
-
-local function ApplySpeed()
-    local char, hum = GetCharacter()
-    if not hum then return end
-
-    if SpeedEnabled then
-        if not OriginalSpeed then
-            OriginalSpeed = hum.WalkSpeed
-        end
-
-        hum.WalkSpeed = WalkSpeed
+        velocity.VectorVelocity =
+            dir.Magnitude > 0 and dir.Unit * FlySpeed or Vector3.zero
     else
-        if OriginalSpeed then
-            hum.WalkSpeed = OriginalSpeed
-            OriginalSpeed = nil
+        if velocity then
+            velocity:Destroy()
+            attachment:Destroy()
+            velocity = nil
+            attachment = nil
         end
+        hum.PlatformStand = false
     end
-end
 
---==================================================
--- RIFLE SETTINGS
---==================================================
-
-Tab:CreateSection("AIM SETTINGS")
-
-Tab:CreateToggle({
-    Name = "Auto Aim",
-    CurrentValue = false,
-    Callback = function(v)
-        AutoAim = v
-    end
-})
-
-Tab:CreateToggle({
-    Name = "Team Check",
-    CurrentValue = true,
-    Callback = function(v)
-        TeamCheck = v
-    end
-})
-
-Tab:CreateDropdown({
-    Name = "Aim Part",
-    Options = {"Head", "HumanoidRootPart"},
-    CurrentOption = {"Head"},
-    Callback = function(v)
-        AimPart = typeof(v) == "table" and v[1] or v
-    end
-})
-
-Tab:CreateSlider({
-    Name = "FOV",
-    Range = {50, 300},
-    Increment = 10,
-    CurrentValue = 120,
-    Callback = function(v)
-        AimFOV = v
-    end
-})
-
---==================================================
--- MOVEMENT
---==================================================
-
-Tab:CreateSection("MOVEMENT")
-
-Tab:CreateToggle({
-    Name = "FLY",
-    CurrentValue = false,
-    Callback = function(v)
-        if v then
-            StartFly()
-        else
-            StopFly()
+    for _,part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            if Noclip then
+                if oldCollisions[part] == nil then
+                    oldCollisions[part] = part.CanCollide
+                end
+                part.CanCollide = false
+            elseif oldCollisions[part] ~= nil then
+                part.CanCollide = oldCollisions[part]
+                oldCollisions[part] = nil
+            end
         end
-    end
-})
-
-Tab:CreateSlider({
-    Name = "Fly Speed",
-    Range = {10, 150},
-    Increment = 5,
-    CurrentValue = 50,
-    Callback = function(v)
-        FlySpeed = v
-    end
-})
-
-Tab:CreateToggle({
-    Name = "SPEED",
-    CurrentValue = false,
-    Callback = function(v)
-        SpeedEnabled = v
-        ApplySpeed()
-    end
-})
-
-Tab:CreateSlider({
-    Name = "Walk Speed",
-    Range = {16, 150},
-    Increment = 2,
-    CurrentValue = 32,
-    Callback = function(v)
-        WalkSpeed = v
-        if SpeedEnabled then
-            ApplySpeed()
-        end
-    end
-})
-
---==================================================
--- CHARACTER INFO
---==================================================
-
-Info:CreateSection("PLAYER INFORMATION")
-
-local PlayerInfo = Info:CreateParagraph({
-    Title = "PERSONAJE",
-    Content = "Cargando..."
-})
-
-local function UpdateInfo()
-    local char = LP.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-
-    local health = hum and math.floor(hum.Health) or 0
-    local maxHealth = hum and math.floor(hum.MaxHealth) or 0
-    local speed = hum and hum.WalkSpeed or 0
-    local jump = hum and hum.JumpPower or 0
-
-    local position = root and root.Position
-
-    local coords = position and string.format(
-        "%.1f, %.1f, %.1f",
-        position.X, position.Y, position.Z
-    ) or "N/A"
-
-    PlayerInfo:Set({
-        Title = "PERSONAJE",
-        Content = "Nombre: " .. LP.Name ..
-        "\nDisplay: " .. LP.DisplayName ..
-        "\nUser ID: " .. LP.UserId ..
-        "\nVida: " .. health .. "/" .. maxHealth ..
-        "\nVelocidad: " .. speed ..
-        "\nSalto: " .. jump ..
-        "\nEquipo: " .. (LP.Team and LP.Team.Name or "Ninguno") ..
-        "\nCoordenadas: " .. coords ..
-        "\nEstado: " .. (hum and hum.Health > 0 and "VIVO" or "ELIMINADO") ..
-        "\nFly: " .. tostring(FlyEnabled) ..
-        "\nSpeed: " .. tostring(SpeedEnabled)
-    })
-end
-
---==================================================
--- FPS
---==================================================
-
-Info:CreateSection("PERFORMANCE")
-
-local FPSInfo = Info:CreateParagraph({
-    Title = "FPS",
-    Content = "Calculando..."
-})
-
-RunService.RenderStepped:Connect(function()
-    Frames = Frames + 1
-
-    local now = os.clock()
-
-    if now - LastTime >= 1 then
-        FPS = Frames
-        Frames = 0
-        LastTime = now
-
-        FPSInfo:Set({
-            Title = "FPS ACTUALES",
-            Content = tostring(FPS) .. " FPS"
-        })
-
-        UpdateInfo()
     end
 end)
 
---==================================================
--- CONFIGURATION
---==================================================
+-- FPS E INFORMACIÓN
+local frames = 0
+local elapsed = 0
 
-Config:CreateSection("CONFIG MANAGER")
+RunService.RenderStepped:Connect(function(dt)
+    frames += 1
+    elapsed += dt
 
-local function GetConfig()
-    return {
-        AutoAim = AutoAim,
-        TeamCheck = TeamCheck,
-        AimPart = AimPart,
-        AimFOV = AimFOV,
-        FlyEnabled = FlyEnabled,
-        SpeedEnabled = SpeedEnabled,
-        FlySpeed = FlySpeed,
-        WalkSpeed = WalkSpeed
-    }
-end
-
-local function SaveConfig()
-    if not writefile then
-        warn("Tu ejecutor no soporta guardar archivos")
-        return
+    if elapsed >= 1 then
+        FPS.Text = "FPS: "..frames
+        frames = 0
+        elapsed = 0
     end
 
-    local data = HttpService:JSONEncode(GetConfig())
-
-    writefile("AngelHub_Config.json", data)
-
-    Rayfield:Notify({
-        Title = "ANGELHUB",
-        Content = "Configuración guardada",
-        Duration = 3
-    })
-end
-
-local function LoadConfig()
-    if not readfile or not isfile then
-        warn("Tu ejecutor no soporta cargar archivos")
-        return
-    end
-
-    if not isfile("AngelHub_Config.json") then
-        warn("No existe una configuración guardada")
-        return
-    end
-
-    local success, data = pcall(function()
-        return HttpService:JSONDecode(
-            readfile("AngelHub_Config.json")
-        )
-    end)
-
-    if not success or type(data) ~= "table" then
-        warn("Configuración inválida")
-        return
-    end
-
-    AutoAim = data.AutoAim == true
-    TeamCheck = data.TeamCheck ~= false
-    AimPart = data.AimPart or "Head"
-    AimFOV = data.AimFOV or 120
-
-    FlySpeed = data.FlySpeed or 50
-    WalkSpeed = data.WalkSpeed or 32
-
-    if data.FlyEnabled then
-        StartFly()
-    else
-        StopFly()
-    end
-
-    SpeedEnabled = data.SpeedEnabled == true
-    ApplySpeed()
-
-    Rayfield:Notify({
-        Title = "ANGELHUB",
-        Content = "Configuración cargada",
-        Duration = 3
-    })
-end
-
-Config:CreateButton({
-    Name = "SAVE CONFIG",
-    Callback = SaveConfig
-})
-
-Config:CreateButton({
-    Name = "LOAD CONFIG",
-    Callback = LoadConfig
-})
-
-Config:CreateButton({
-    Name = "RESET CONFIG",
-    Callback = function()
-        StopFly()
-
-        SpeedEnabled = false
-        ApplySpeed()
-
-        AutoAim = false
-        TeamCheck = true
-        AimPart = "Head"
-        AimFOV = 120
-
-        FlySpeed = 50
-        WalkSpeed = 32
-
-        Rayfield:Notify({
-            Title = "ANGELHUB",
-            Content = "Valores restaurados",
-            Duration = 3
-        })
-    end
-})
-
---==================================================
--- RESPAWN
---==================================================
-
-LP.CharacterAdded:Connect(function()
-    task.wait(1)
-
-    if SpeedEnabled then
-        OriginalSpeed = nil
-        ApplySpeed()
-    end
-
-    if FlyEnabled then
-        StartFly()
+    local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+    if hum then
+        Info.Text = "Jugador: "..LP.Name..
+            "\nVida: "..math.floor(hum.Health)..
+            "\nVelocidad: "..math.floor(hum.WalkSpeed)
     end
 end)
 
---==================================================
--- FIN
---==================================================
-
-Rayfield:Notify({
-    Title = "ANGELHUB",
-    Content = "Sistema iniciado correctamente",
-    Duration = 5
-})
+print("ANGELHUB FUNCIONA")
