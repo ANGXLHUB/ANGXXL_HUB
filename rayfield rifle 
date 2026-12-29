@@ -39,6 +39,7 @@ local WalkSpeed = 32
 local OriginalCollisions = {}
 local OriginalWalkSpeed = nil
 local CurrentHumanoid = nil
+
 local NoclipConnection = nil
 local SpeedConnection = nil
 
@@ -57,7 +58,8 @@ Main:CreateParagraph({
     Content = "Bienvenido a ANGELHUB. Rayfield Edition."
 })
 
--- RESTAURAR COLISIONES
+-- NOCLIP
+
 local function RestoreCollisions()
     for part, original in pairs(OriginalCollisions) do
         if part and part.Parent then
@@ -68,7 +70,6 @@ local function RestoreCollisions()
     table.clear(OriginalCollisions)
 end
 
--- NOCLIP
 local function StopNoclip()
     if NoclipConnection then
         NoclipConnection:Disconnect()
@@ -105,7 +106,7 @@ Move:CreateToggle({
     Callback = function(value)
         Noclip = value
 
-        if Noclip then
+        if value then
             StartNoclip()
         else
             StopNoclip()
@@ -114,19 +115,19 @@ Move:CreateToggle({
 })
 
 -- SPEED
-local function StopSpeed()
-    Speed = false
 
+local function StopSpeed()
     if SpeedConnection then
         SpeedConnection:Disconnect()
         SpeedConnection = nil
     end
 
     if CurrentHumanoid and CurrentHumanoid.Parent
-        and OriginalWalkSpeed then
+        and OriginalWalkSpeed ~= nil then
         CurrentHumanoid.WalkSpeed = OriginalWalkSpeed
     end
 
+    Speed = false
     OriginalWalkSpeed = nil
     CurrentHumanoid = nil
 end
@@ -141,10 +142,13 @@ local function StartSpeed()
     OriginalWalkSpeed = h.WalkSpeed
     Speed = true
 
+    h.WalkSpeed = WalkSpeed
+
     SpeedConnection = RunService.Heartbeat:Connect(function()
         if not Speed then return end
 
         local humanoid = GetHumanoid()
+
         if humanoid and humanoid == CurrentHumanoid then
             humanoid.WalkSpeed = WalkSpeed
         end
@@ -170,10 +174,15 @@ Move:CreateSlider({
     CurrentValue = 32,
     Callback = function(value)
         WalkSpeed = value
+
+        if Speed and CurrentHumanoid then
+            CurrentHumanoid.WalkSpeed = WalkSpeed
+        end
     end
 })
 
 -- INFORMACIÓN
+
 Info:CreateButton({
     Name = "Actualizar información",
     Callback = function()
@@ -198,6 +207,7 @@ Info:CreateButton({
 })
 
 -- CONFIGURACIÓN
+
 Config:CreateButton({
     Name = "Guardar configuración",
     Callback = function()
@@ -213,19 +223,24 @@ Config:CreateButton({
 })
 
 -- RESPAWN
+
 LP.CharacterAdded:Connect(function()
     StopNoclip()
     StopSpeed()
 
+    task.wait(1)
+
     if Noclip then
-        task.wait(1)
-        if Noclip then
-            StartNoclip()
-        end
+        StartNoclip()
+    end
+
+    if Speed then
+        StartSpeed()
     end
 end)
 
--- CIERRE
+-- FINAL
+
 Rayfield:Notify({
     Title = "ANGELHUB OFFICIAL",
     Content = "Rayfield cargado correctamente.",
