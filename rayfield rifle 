@@ -1,22 +1,20 @@
 
 --==================================================
--- RAYFIELD RIFLE - AIM SYSTEM
--- AUTO ASSIST | AUTO AIM | FOV
+-- RAYFIELD RIFLE - AUTO SHOOT
+-- SIN AUTO ASSIST
 --==================================================
 
 local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
 local LP = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 
-local AimEnabled = false
-local AutoAssist = false
+local AutoAim = false
+local AutoShoot = false
 local TeamCheck = true
 local AimPart = "Head"
 local AimFOV = 120
-local Smoothness = 0.15
 
 local function getTarget()
     local closest = nil
@@ -33,7 +31,8 @@ local function getTarget()
                 and player.Team == LP.Team
 
             if hum and hum.Health > 0 and part and not sameTeam then
-                local pos, visible = Camera:WorldToViewportPoint(part.Position)
+                local pos, visible =
+                    Camera:WorldToViewportPoint(part.Position)
 
                 if visible then
                     local center = Camera.ViewportSize / 2
@@ -53,7 +52,7 @@ local function getTarget()
     return closest
 end
 
--- FOV CIRCLE
+-- FOV
 local Circle = Drawing and Drawing.new("Circle")
 
 if Circle then
@@ -61,51 +60,33 @@ if Circle then
     Circle.Thickness = 2
     Circle.NumSides = 80
     Circle.Filled = false
-    Circle.Visible = false
 end
 
 RunService.RenderStepped:Connect(function()
     if Circle then
         Circle.Position = Camera.ViewportSize / 2
         Circle.Radius = AimFOV
-        Circle.Visible = AimEnabled
-    end
-
-    if AimEnabled and AutoAssist then
-        local target = getTarget()
-
-        if target then
-            local desired = CFrame.lookAt(
-                Camera.CFrame.Position,
-                target.Position
-            )
-
-            Camera.CFrame = Camera.CFrame:Lerp(
-                desired,
-                Smoothness
-            )
-        end
+        Circle.Visible = AutoAim or AutoShoot
     end
 end)
 
--- RAYFIELD OPTIONS
-Tab:CreateSection("AIM SYSTEM")
-
-Tab:CreateToggle({
-    Name = "Auto Assist",
-    CurrentValue = false,
-    Callback = function(v)
-        AimEnabled = v
-        AutoAssist = v
-        sound(v)
-    end
-})
+-- RAYFIELD
+Tab:CreateSection("AUTO SHOOT")
 
 Tab:CreateToggle({
     Name = "Auto Aim",
     CurrentValue = false,
     Callback = function(v)
-        AimEnabled = v
+        AutoAim = v
+        sound(v)
+    end
+})
+
+Tab:CreateToggle({
+    Name = "Auto Shoot",
+    CurrentValue = false,
+    Callback = function(v)
+        AutoShoot = v
         sound(v)
     end
 })
@@ -137,12 +118,7 @@ Tab:CreateSlider({
     end
 })
 
-Tab:CreateSlider({
-    Name = "Smoothness",
-    Range = {1, 30},
-    Increment = 1,
-    CurrentValue = 15,
-    Callback = function(v)
-        Smoothness = v / 100
-    end
+Tab:CreateParagraph({
+    Title = "AUTO SHOOT",
+    Content = "Auto Shoot requiere integración con el sistema de disparo del juego. Este módulo no dispara por sí solo."
 })
