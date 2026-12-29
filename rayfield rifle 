@@ -1,12 +1,13 @@
 
 --==================================================
 -- ANGELHUB - RAYFIELD RIFLE
--- Character Info | FPS | Config
+-- Fly | Speed | Auto Aim | Character Info | FPS | Config
 -- SIN AUTO SHOOT | SIN AUTO ASSIST
 --==================================================
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
 
 local LP = Players.LocalPlayer
 
@@ -16,9 +17,19 @@ local TeamCheck = true
 local AimPart = "Head"
 local AimFOV = 120
 
+local FlyEnabled = false
+local SpeedEnabled = false
+local FlySpeed = 50
+local WalkSpeed = 32
+
 local FPS = 0
 local Frames = 0
 local LastTime = os.clock()
+
+local FlyConnection
+local FlyVelocity
+local FlyGyro
+local OriginalSpeed
 
 -- RAYFIELD
 local Rayfield = loadstring(game:HttpGet(
@@ -40,7 +51,114 @@ local Info = Window:CreateTab("INFO PERSONAJE", 4483362458)
 local Config = Window:CreateTab("CONFIG", 4483362458)
 
 --==================================================
--- RIFLE
+-- CHARACTER
+--==================================================
+
+local function GetCharacter()
+    local char = LP.Character
+    if not char then return end
+
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local root = char:FindFirstChild("HumanoidRootPart")
+
+    if hum and root then
+        return char, hum, root
+    end
+end
+
+--==================================================
+-- FLY
+--==================================================
+
+local function StopFly()
+    FlyEnabled = false
+
+    if FlyConnection then
+        FlyConnection:Disconnect()
+        FlyConnection = nil
+    end
+
+    if FlyVelocity then
+        FlyVelocity:Destroy()
+        FlyVelocity = nil
+    end
+
+    if FlyGyro then
+        FlyGyro:Destroy()
+        FlyGyro = nil
+    end
+end
+
+local function StartFly()
+    StopFly()
+    FlyEnabled = true
+
+    local char, hum, root = GetCharacter()
+    if not root then
+        FlyEnabled = false
+        return
+    end
+
+    FlyVelocity = Instance.new("BodyVelocity")
+    FlyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+    FlyVelocity.Velocity = Vector3.zero
+    FlyVelocity.Parent = root
+
+    FlyGyro = Instance.new("BodyGyro")
+    FlyGyro.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+    FlyGyro.P = 10000
+    FlyGyro.CFrame = workspace.CurrentCamera.CFrame
+    FlyGyro.Parent = root
+
+    FlyConnection = RunService.RenderStepped:Connect(function()
+        if not FlyEnabled or not root.Parent then
+            StopFly()
+            return
+        end
+
+        local camera = workspace.CurrentCamera
+        local move = hum.MoveDirection
+
+        if move.Magnitude > 0 then
+            FlyVelocity.Velocity = (
+                move * FlySpeed
+            ) + Vector3.new(
+                0,
+                camera.CFrame.LookVector.Y * FlySpeed,
+                0
+            )
+        else
+            FlyVelocity.Velocity = Vector3.zero
+        end
+
+        FlyGyro.CFrame = camera.CFrame
+    end)
+end
+
+--==================================================
+-- SPEED
+--==================================================
+
+local function ApplySpeed()
+    local char, hum = GetCharacter()
+    if not hum then return end
+
+    if SpeedEnabled then
+        if not OriginalSpeed then
+            OriginalSpeed = hum.WalkSpeed
+        end
+
+        hum.WalkSpeed = WalkSpeed
+    else
+        if OriginalSpeed then
+            hum.WalkSpeed = OriginalSpeed
+            OriginalSpeed = nil
+        end
+    end
+end
+
+--==================================================
+-- RIFLE SETTINGS
 --==================================================
 
 Tab:CreateSection("AIM SETTINGS")
@@ -81,7 +199,57 @@ Tab:CreateSlider({
 })
 
 --==================================================
--- INFO PERSONAJE
+-- MOVEMENT
+--==================================================
+
+Tab:CreateSection("MOVEMENT")
+
+Tab:CreateToggle({
+    Name = "FLY",
+    CurrentValue = false,
+    Callback = function(v)
+        if v then
+            StartFly()
+        else
+            StopFly()
+        end
+    end
+})
+
+Tab:CreateSlider({
+    Name = "Fly Speed",
+    Range = {10, 150},
+    Increment = 5,
+    CurrentValue = 50,
+    Callback = function(v)
+        FlySpeed = v
+    end
+})
+
+Tab:CreateToggle({
+    Name = "SPEED",
+    CurrentValue = false,
+    Callback = function(v)
+        SpeedEnabled = v
+        ApplySpeed()
+    end
+})
+
+Tab:CreateSlider({
+    Name = "Walk Speed",
+    Range = {16, 150},
+    Increment = 2,
+    CurrentValue = 32,
+    Callback = function(v)
+        WalkSpeed = v
+        if SpeedEnabled then
+            ApplySpeed()
+        end
+    end
+})
+
+--==================================================
+-- CHARACTER INFO
 --==================================================
 
 Info:CreateSection("PLAYER INFORMATION")
@@ -102,6 +270,7 @@ local function UpdateInfo()
     local jump = hum and hum.JumpPower or 0
 
     local position = root and root.Position
+
     local coords = position and string.format(
         "%.1f, %.1f, %.1f",
         position.X, position.Y, position.Z
@@ -117,7 +286,9 @@ local function UpdateInfo()
         "\nSalto: " .. jump ..
         "\nEquipo: " .. (LP.Team and LP.Team.Name or "Ninguno") ..
         "\nCoordenadas: " .. coords ..
-        "\nEstado: " .. (hum and hum.Health > 0 and "VIVO" or "ELIMINADO")
+        "\nEstado: " .. (hum and hum.Health > 0 and "VIVO" or "ELIMINADO") ..
+        "\nFly: " .. tostring(FlyEnabled) ..
+        "\nSpeed: " .. tostring(SpeedEnabled)
     })
 end
 
@@ -136,6 +307,7 @@ RunService.RenderStepped:Connect(function()
     Frames = Frames + 1
 
     local now = os.clock()
+
     if now - LastTime >= 1 then
         FPS = Frames
         Frames = 0
@@ -151,7 +323,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 --==================================================
--- CONFIGURACION
+-- CONFIGURATION
 --==================================================
 
 Config:CreateSection("CONFIG MANAGER")
@@ -161,7 +333,11 @@ local function GetConfig()
         AutoAim = AutoAim,
         TeamCheck = TeamCheck,
         AimPart = AimPart,
-        AimFOV = AimFOV
+        AimFOV = AimFOV,
+        FlyEnabled = FlyEnabled,
+        SpeedEnabled = SpeedEnabled,
+        FlySpeed = FlySpeed,
+        WalkSpeed = WalkSpeed
     }
 end
 
@@ -171,9 +347,15 @@ local function SaveConfig()
         return
     end
 
-    local data = game:GetService("HttpService"):JSONEncode(GetConfig())
+    local data = HttpService:JSONEncode(GetConfig())
 
     writefile("AngelHub_Config.json", data)
+
+    Rayfield:Notify({
+        Title = "ANGELHUB",
+        Content = "Configuración guardada",
+        Duration = 3
+    })
 end
 
 local function LoadConfig()
@@ -187,14 +369,33 @@ local function LoadConfig()
         return
     end
 
-    local data = game:GetService("HttpService"):JSONDecode(
-        readfile("AngelHub_Config.json")
-    )
+    local success, data = pcall(function()
+        return HttpService:JSONDecode(
+            readfile("AngelHub_Config.json")
+        )
+    end)
+
+    if not success or type(data) ~= "table" then
+        warn("Configuración inválida")
+        return
+    end
 
     AutoAim = data.AutoAim == true
     TeamCheck = data.TeamCheck ~= false
     AimPart = data.AimPart or "Head"
     AimFOV = data.AimFOV or 120
+
+    FlySpeed = data.FlySpeed or 50
+    WalkSpeed = data.WalkSpeed or 32
+
+    if data.FlyEnabled then
+        StartFly()
+    else
+        StopFly()
+    end
+
+    SpeedEnabled = data.SpeedEnabled == true
+    ApplySpeed()
 
     Rayfield:Notify({
         Title = "ANGELHUB",
@@ -216,10 +417,18 @@ Config:CreateButton({
 Config:CreateButton({
     Name = "RESET CONFIG",
     Callback = function()
+        StopFly()
+
+        SpeedEnabled = false
+        ApplySpeed()
+
         AutoAim = false
         TeamCheck = true
         AimPart = "Head"
         AimFOV = 120
+
+        FlySpeed = 50
+        WalkSpeed = 32
 
         Rayfield:Notify({
             Title = "ANGELHUB",
@@ -230,7 +439,24 @@ Config:CreateButton({
 })
 
 --==================================================
--- FIN ANGELHUB
+-- RESPAWN
+--==================================================
+
+LP.CharacterAdded:Connect(function()
+    task.wait(1)
+
+    if SpeedEnabled then
+        OriginalSpeed = nil
+        ApplySpeed()
+    end
+
+    if FlyEnabled then
+        StartFly()
+    end
+end)
+
+--==================================================
+-- FIN
 --==================================================
 
 Rayfield:Notify({
