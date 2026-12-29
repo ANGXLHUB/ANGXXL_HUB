@@ -1,236 +1,184 @@
 
 --==================================================
--- ANGELHUB MOBILE V2
--- CUSTOM GUI | DELTA
+-- ANGELHUB OFFICIAL
+-- RAYFIELD EDITION | DELTA MOBILE
 --==================================================
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UIS = game:GetService("UserInputService")
-local HttpService = game:GetService("HttpService")
 
 local LP = Players.LocalPlayer
-local PG = LP:WaitForChild("PlayerGui")
 
-local old = PG:FindFirstChild("ANGELHUB")
-if old then old:Destroy() end
+local Rayfield = loadstring(game:HttpGet(
+    "https://sirius.menu/rayfield"
+))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "ANGELHUB | OFFICIAL",
+    LoadingTitle = "ANGELHUB",
+    LoadingSubtitle = "Rayfield Edition",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "ANGELHUB",
+        FileName = "Config"
+    },
+    KeySystem = false
+})
+
+local Main = Window:CreateTab("Principal", 4483362458)
+local Move = Window:CreateTab("Movimiento", 4483362458)
+local Info = Window:CreateTab("Personaje", 4483362458)
+local Config = Window:CreateTab("Configuración", 4483362458)
 
 local Fly = false
 local Noclip = false
 local Speed = false
 local FlySpeed = 50
 local WalkSpeed = 32
-local moving = {}
-local oldCollisions = {}
-local velocity, attachment
 
--- GUI PRINCIPAL
-local GUI = Instance.new("ScreenGui")
-GUI.Name = "ANGELHUB"
-GUI.ResetOnSpawn = false
-GUI.Parent = PG
-
--- BOTON FLOTANTE
-local Open = Instance.new("TextButton")
-Open.Size = UDim2.fromOffset(55,55)
-Open.Position = UDim2.new(0,15,0.4,0)
-Open.Text = "AH"
-Open.TextSize = 20
-Open.Font = Enum.Font.GothamBold
-Open.TextColor3 = Color3.new(1,1,1)
-Open.BackgroundColor3 = Color3.fromRGB(130,35,220)
-Open.Parent = GUI
-Instance.new("UICorner",Open).CornerRadius = UDim.new(1,0)
-
--- MENU
-local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(250,370)
-Main.Position = UDim2.new(0.5,-125,0.5,-185)
-Main.BackgroundColor3 = Color3.fromRGB(20,20,28)
-Main.Visible = false
-Main.Active = true
-Main.Draggable = true
-Main.Parent = GUI
-Instance.new("UICorner",Main).CornerRadius = UDim.new(0,12)
-
-local Header = Instance.new("TextLabel")
-Header.Size = UDim2.new(1,0,0,42)
-Header.BackgroundColor3 = Color3.fromRGB(130,35,220)
-Header.Text = "ANGELHUB MOBILE"
-Header.TextColor3 = Color3.new(1,1,1)
-Header.TextSize = 18
-Header.Font = Enum.Font.GothamBold
-Header.Parent = Main
-
-Open.MouseButton1Click:Connect(function()
-    Main.Visible = not Main.Visible
-end)
-
-local function button(name,y,callback)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1,-20,0,34)
-    b.Position = UDim2.fromOffset(10,y)
-    b.Text = name
-    b.TextColor3 = Color3.new(1,1,1)
-    b.BackgroundColor3 = Color3.fromRGB(45,45,60)
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 14
-    b.Parent = Main
-    Instance.new("UICorner",b).CornerRadius = UDim.new(0,7)
-    b.MouseButton1Click:Connect(callback)
-    return b
+local function Character()
+    return LP.Character
 end
 
-local function toggle(name,y,callback)
-    local state = false
-    local b
-    b = button(name..": OFF",y,function()
-        state = not state
-        b.Text = name..": "..(state and "ON" or "OFF")
-        callback(state)
-    end)
-end
+-- PRINCIPAL
 
--- CONTROLES FLY
-local FlyGui = Instance.new("Frame")
-FlyGui.Size = UDim2.fromOffset(190,190)
-FlyGui.Position = UDim2.new(1,-200,1,-210)
-FlyGui.BackgroundColor3 = Color3.fromRGB(20,20,28)
-FlyGui.Visible = false
-FlyGui.Parent = GUI
-Instance.new("UICorner",FlyGui).CornerRadius = UDim.new(0,12)
+Main:CreateParagraph({
+    Title = "ANGELHUB OFFICIAL",
+    Content = "Bienvenido a ANGELHUB. Rayfield Edition."
+})
 
-local directions = {
-    {"↑","Forward",55,5},
-    {"↓","Backward",55,125},
-    {"←","Left",5,65},
-    {"→","Right",105,65},
-    {"UP","Up",5,5},
-    {"DOWN","Down",105,125}
-}
+-- MOVIMIENTO
 
-for _,data in ipairs(directions) do
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.fromOffset(75,48)
-    b.Position = UDim2.fromOffset(data[3],data[4])
-    b.Text = data[1]
-    b.TextSize = 17
-    b.Font = Enum.Font.GothamBold
-    b.TextColor3 = Color3.new(1,1,1)
-    b.BackgroundColor3 = Color3.fromRGB(90,35,160)
-    b.Parent = FlyGui
-
-    b.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            moving[data[2]] = true
+Move:CreateToggle({
+    Name = "Fly",
+    CurrentValue = false,
+    Callback = function(v)
+        Fly = v
+        if not v then
+            local c = Character()
+            if c then
+                local h = c:FindFirstChildOfClass("Humanoid")
+                if h then h.PlatformStand = false end
+                local root = c:FindFirstChild("HumanoidRootPart")
+                if root then
+                    root.AssemblyLinearVelocity = Vector3.zero
+                end
+            end
         end
-    end)
+    end
+})
 
-    b.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            moving[data[2]] = false
+Move:CreateSlider({
+    Name = "Fly Speed",
+    Range = {10, 150},
+    Increment = 5,
+    CurrentValue = 50,
+    Callback = function(v)
+        FlySpeed = v
+    end
+})
+
+Move:CreateToggle({
+    Name = "Noclip",
+    CurrentValue = false,
+    Callback = function(v)
+        Noclip = v
+    end
+})
+
+Move:CreateToggle({
+    Name = "Speed",
+    CurrentValue = false,
+    Callback = function(v)
+        Speed = v
+    end
+})
+
+Move:CreateSlider({
+    Name = "Walk Speed",
+    Range = {16, 150},
+    Increment = 1,
+    CurrentValue = 32,
+    Callback = function(v)
+        WalkSpeed = v
+    end
+})
+
+-- MOTOR DE MOVIMIENTO
+
+RunService.Stepped:Connect(function()
+    local c = Character()
+    if not c then return end
+
+    local h = c:FindFirstChildOfClass("Humanoid")
+    local root = c:FindFirstChild("HumanoidRootPart")
+    if not h or not root then return end
+
+    if Speed then
+        h.WalkSpeed = WalkSpeed
+    end
+
+    if Noclip then
+        for _, part in ipairs(c:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
         end
-    end)
-end
-
--- BOTONES
-toggle("Fly",55,function(v)
-    Fly = v
-    FlyGui.Visible = v
-    moving = {}
-end)
-
-toggle("Noclip",96,function(v)
-    Noclip = v
-end)
-
-toggle("Speed",137,function(v)
-    Speed = v
-    local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-    if h then h.WalkSpeed = v and WalkSpeed or 16 end
-end)
-
-local Info = Instance.new("TextLabel")
-Info.Size = UDim2.new(1,-20,0,50)
-Info.Position = UDim2.fromOffset(10,180)
-Info.BackgroundTransparency = 1
-Info.TextColor3 = Color3.new(1,1,1)
-Info.TextSize = 12
-Info.Font = Enum.Font.Gotham
-Info.Parent = Main
-
-local FPS = Instance.new("TextLabel")
-FPS.Size = UDim2.new(1,-20,0,25)
-FPS.Position = UDim2.fromOffset(10,230)
-FPS.BackgroundTransparency = 1
-FPS.TextColor3 = Color3.fromRGB(0,255,150)
-FPS.TextSize = 14
-FPS.Parent = Main
-
-local function saveConfig()
-    if type(writefile) == "function" then
-        writefile("AngelHub_Config.json",HttpService:JSONEncode({
-            Fly = Fly,
-            Noclip = Noclip,
-            Speed = Speed
-        }))
-    end
-end
-
-local function loadConfig()
-    if type(readfile) ~= "function"
-    or type(isfile) ~= "function"
-    or not isfile("AngelHub_Config.json") then
-        return
-    end
-
-    local ok,data = pcall(function()
-        return HttpService:JSONDecode(readfile("AngelHub_Config.json"))
-    end)
-
-    if ok and type(data) == "table" then
-        Fly = false
-        Noclip = data.Noclip == true
-        Speed = data.Speed == true
-
-        local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-        if h then h.WalkSpeed = Speed and WalkSpeed or 16 end
-    end
-end
-
-button("Guardar configuración",275,saveConfig)
-button("Cargar configuración",315,loadConfig)
-
-button("Cerrar menú",355,function()
-    Fly = false
-    Noclip = false
-    Speed = false
-    GUI:Destroy()
-end)
-
--- FPS
-local frames,elapsed = 0,0
-
-RunService.RenderStepped:Connect(function(dt)
-    if not GUI.Parent then return end
-
-    frames += 1
-    elapsed += dt
-
-    if elapsed >= 1 then
-        FPS.Text = "FPS: "..frames
-        frames = 0
-        elapsed = 0
-    end
-
-    local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-    if hum then
-        Info.Text = "Jugador: "..LP.Name..
-        "\nVida: "..math.floor(hum.Health)..
-        "\nVelocidad: "..math.floor(hum.WalkSpeed)
     end
 end)
 
-print("ANGELHUB MOBILE V2 CARGADO")
+-- PERSONAJE
+
+Info:CreateButton({
+    Name = "Actualizar información",
+    Callback = function()
+        local c = Character()
+        if c then
+            local h = c:FindFirstChildOfClass("Humanoid")
+            local root = c:FindFirstChild("HumanoidRootPart")
+
+            Rayfield:Notify({
+                Title = "ANGELHUB",
+                Content = "Vida: " ..
+                    (h and math.floor(h.Health) or 0) ..
+                    " | Velocidad: " ..
+                    (h and h.WalkSpeed or 0),
+                Duration = 5
+            })
+        end
+    end
+})
+
+Info:CreateButton({
+    Name = "Mostrar FPS",
+    Callback = function()
+        Rayfield:Notify({
+            Title = "ANGELHUB",
+            Content = "FPS: " ..
+                math.floor(1 / RunService.RenderStepped:Wait()),
+            Duration = 5
+        })
+    end
+})
+
+-- CONFIGURACIÓN
+
+Config:CreateButton({
+    Name = "Guardar configuración",
+    Callback = function()
+        Rayfield:SaveConfiguration()
+    end
+})
+
+Config:CreateButton({
+    Name = "Cargar configuración",
+    Callback = function()
+        Rayfield:LoadConfiguration()
+    end
+})
+
+Rayfield:Notify({
+    Title = "ANGELHUB OFFICIAL",
+    Content = "Rayfield cargado correctamente.",
+    Duration = 5
+})
