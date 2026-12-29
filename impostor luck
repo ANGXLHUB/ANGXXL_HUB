@@ -1,194 +1,175 @@
 
--- ANGELHUB PLAYER ESP + AUTO ROLE RECOGNITION
+--========================================
+-- ANGELHUB PLAYER ESP + ROLE DETECTOR
+--========================================
 
 local espEnabled = false
 local playerESP = {}
-local playerLabels = {}
 local playerConnections = {}
 
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
+-- DETECTAR ROL VISIBLE
+local function getPlayerRole(player)
 
--- ROLES CONFIRMADOS DE LA LISTA
-local validRoles = {
-    ["Sacerdote"] = true,
-    ["Conserje impostor"] = true,
-    ["Profeta"] = true,
-    ["Detective"] = true,
-    ["Elfo"] = true,
-    ["Krampus"] = true,
-    ["Asesino"] = true,
-    ["Ninja"] = true,
-    ["Incendiario"] = true,
-    ["Impostor"] = true,
-    ["Agente"] = true,
-    ["Capitán"] = true,
-    ["Guardia"] = true,
-    ["Vinculado"] = true,
-    ["Silenciador"] = true
-}
+    local attributes = player:GetAttributes()
 
-local function normalizeRole(value)
-    if typeof(value) ~= "string" then return nil end
+    for name, value in pairs(attributes) do
+        local key = string.lower(name)
 
-    value = value:match("^%s*(.-)%s*$")
-
-    for role in pairs(validRoles) do
-        if string.lower(value) == string.lower(role) then
-            return role
+        if string.find(key, "role") and value ~= nil then
+            return tostring(value)
         end
     end
 
-    return nil
-end
+    local function searchValues(container)
+        if not container then return nil end
 
--- BUSCAR ROLES EN DATOS REPLICADOS
-local function findPlayerRole(player)
-    local containers = {
-        player,
-        player.Character
-    }
+        for _, obj in ipairs(container:GetDescendants()) do
+            local key = string.lower(obj.Name)
 
-    for _, container in ipairs(containers) do
-        if container then
-
-            -- PLAYER ATTRIBUTES
-            for name, value in pairs(container:GetAttributes()) do
-                local key = string.lower(name)
-
-                if key == "role"
-                or key == "rol"
+            if (key == "role" or key == "rol"
                 or key == "rolename"
-                or key == "currentrole"
-                or key == "teamrole" then
+                or key == "currentrole")
+                and obj:IsA("ValueBase") then
 
-                    local role = normalizeRole(value)
-                    if role then return role end
-                end
-            end
-
-            -- REPLICATED VALUE OBJECTS
-            for _, object in ipairs(container:GetDescendants()) do
-                local key = string.lower(object.Name)
-
-                if object:IsA("StringValue") then
-                    if key == "role"
-                    or key == "rol"
-                    or key == "rolename"
-                    or key == "currentrole"
-                    or key == "teamrole" then
-
-                        local role = normalizeRole(object.Value)
-                        if role then return role end
-                    end
-                end
+                return tostring(obj.Value)
             end
         end
+
+        return nil
     end
+
+    local role = searchValues(player)
+
+    if role then return role end
+
+    role = searchValues(player.Character)
+
+    if role then return role end
 
     return "DESCONOCIDO"
 end
 
-local function removePlayerESP(player)
-    if playerESP[player] then
-        playerESP[player]:Destroy()
-        playerESP[player] = nil
-        playerLabels[player] = nil
-    end
-end
-
+-- CREAR ESP
 local function createPlayerESP(player)
+
     if player == LocalPlayer then return end
-
-    local function setupCharacter(character)
-        if not espEnabled then return end
-
-        local head = character:WaitForChild("Head", 5)
-        if not head or not espEnabled then return end
-
-        removePlayerESP(player)
-
-        local billboard = Instance.new("BillboardGui")
-        billboard.Name = "AngelHubPlayerESP"
-        billboard.Size = UDim2.new(0, 200, 0, 60)
-        billboard.StudsOffset = Vector3.new(0, 3, 0)
-        billboard.AlwaysOnTop = true
-        billboard.Adornee = head
-        billboard.Parent = head
-
-        local label = Instance.new("TextLabel")
-        label.Size = UDim2.new(1, 0, 1, 0)
-        label.BackgroundTransparency = 1
-        label.TextColor3 = Color3.fromRGB(255,255,255)
-        label.TextStrokeTransparency = 0
-        label.TextScaled = true
-        label.Font = Enum.Font.GothamBold
-        label.Text = player.DisplayName .. "\nROL: DESCONOCIDO"
-        label.Parent = billboard
-
-        playerESP[player] = billboard
-        playerLabels[player] = label
-    end
-
-    if player.Character then
-        setupCharacter(player.Character)
-    end
 
     if not playerConnections[player] then
         playerConnections[player] =
-            player.CharacterAdded:Connect(setupCharacter)
+            player.CharacterAdded:Connect(function(character)
+
+                if espEnabled then
+                    task.wait(0.5)
+                    if espEnabled then
+                        createPlayerESP(player)
+                    end
+                end
+            end)
+    end
+
+    if not espEnabled then return end
+
+    local character = player.Character
+    if not character then return end
+
+    local head = character:WaitForChild("Head", 5)
+    if not head or not espEnabled then return end
+
+    if playerESP[player] then
+        playerESP[player]:Destroy()
+        playerESP[player] = nil
+    end
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "AngelHubPlayerESP"
+    billboard.Size = UDim2.new(0, 190, 0, 60)
+    billboard.StudsOffset = Vector3.new(0, 3, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Adornee = head
+    billboard.Parent = head
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextStrokeTransparency = 0
+    label.TextScaled = true
+    label.Font = Enum.Font.GothamBold
+    label.Parent = billboard
+
+    playerESP[player] = billboard
+
+    -- ACTUALIZAR NOMBRE Y ROL
+    task.spawn(function()
+        while billboard.Parent and espEnabled do
+
+            label.Text =
+                player.DisplayName ..
+                "\nROL: " .. getPlayerRole(player)
+
+            task.wait(1)
+        end
+    end)
+end
+
+-- ELIMINAR ESP
+local function removePlayerESP(player)
+
+    if playerESP[player] then
+        playerESP[player]:Destroy()
+        playerESP[player] = nil
     end
 end
 
+-- ACTUALIZAR JUGADORES
 local function updateESP()
+
     for _, player in ipairs(Players:GetPlayers()) do
+
         if player ~= LocalPlayer then
+
             if espEnabled then
                 createPlayerESP(player)
             else
                 removePlayerESP(player)
             end
+
         end
     end
 end
 
--- ACTUALIZAR ROLES AUTOMATICAMENTE
-task.spawn(function()
-    while true do
-        task.wait(0.5)
-
-        if espEnabled then
-            for player, label in pairs(playerLabels) do
-                if player.Parent == Players and label and label.Parent then
-                    local role = findPlayerRole(player)
-
-                    label.Text =
-                        player.DisplayName ..
-                        "\nROL: " .. role
-                end
-            end
-        end
-    end
-end)
-
+-- BOTÓN ESP
 button("ESP Jugadores: ON/OFF", 280, function()
+
     espEnabled = not espEnabled
+
     updateESP()
 
-    print("AngelHub ESP:", espEnabled)
+    print("ANGELHUB ESP:", espEnabled)
+
 end)
 
+-- JUGADORES NUEVOS
 Players.PlayerAdded:Connect(function(player)
+
     if espEnabled then
         createPlayerESP(player)
     end
+
 end)
 
+-- JUGADORES QUE SALEN
 Players.PlayerRemoving:Connect(function(player)
+
     removePlayerESP(player)
 
     if playerConnections[player] then
         playerConnections[player]:Disconnect()
         playerConnections[player] = nil
     end
+
 end)
+
+--========================================
+-- END ANGELHUB PLAYER ESP
+--========================================
