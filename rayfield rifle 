@@ -1,4 +1,3 @@
-
 --==================================================
 -- ANGELHUB OFFICIAL
 -- RAYFIELD EDITION | DELTA MOBILE
@@ -6,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local LP = Players.LocalPlayer
 
@@ -34,6 +34,7 @@ local Config = Window:CreateTab("Configuración", 4483362458)
 -- VARIABLES
 local Noclip = false
 local Speed = false
+local InfiniteJump = false
 local WalkSpeed = 32
 
 local OriginalCollisions = {}
@@ -180,6 +181,33 @@ Move:CreateSlider({
         end
     end
 })
+
+-- INFINITE JUMP
+
+Move:CreateToggle({
+    Name = "Infinite Jump",
+    CurrentValue = false,
+    Callback = function(value)
+        InfiniteJump = value
+
+        Rayfield:Notify({
+            Title = "ANGELHUB",
+            Content = value and "Infinite Jump ACTIVADO"
+                or "Infinite Jump DESACTIVADO",
+            Duration = 3
+        })
+    end
+})
+
+UserInputService.JumpRequest:Connect(function()
+    if not InfiniteJump then return end
+
+    local h = GetHumanoid()
+
+    if h and h.Health > 0 then
+        h:ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end)
 
 -- INFORMACIÓN
 
