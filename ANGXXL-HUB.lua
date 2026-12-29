@@ -1,168 +1,245 @@
 
 --========================================
---          ANGXXL-HUB
+--          ANGXXL-HUB V5.0
 --========================================
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
 
-local player = Players.LocalPlayer
-local PlayerGui = player:WaitForChild("PlayerGui")
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
 
--- Eliminar interfaz anterior
-local old = PlayerGui:FindFirstChild("GUI")
-if old then old:Destroy() end
-
--- Ventanita flotante
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "GUI"
-ScreenGui.ResetOnSpawn = false
-ScreenGui.Parent = PlayerGui
-
--- Ventana principal
-local Frame = Instance.new("Frame")
-Frame.Size = UDim2.fromOffset(290, 300)
-Frame.Position = UDim2.new(0.5, -145, 0.5, -150)
-Frame.BackgroundColor3 = Color3.fromRGB(20, 15, 30)
-Frame.Parent = ScreenGui
-
-Instance.new("UICorner", Frame).CornerRadius =
-    UDim.new(0, 12)
-
--- Título
-local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, 0, 0, 42)
-Title.BackgroundColor3 = Color3.fromRGB(110, 45, 180)
-Title.Text = "ANGXXL-HUB"
-Title.TextColor3 = Color3.new(1, 1, 1)
-Title.Font = Enum.Font.GothamBold
-Title.TextSize = 19
-Title.Parent = Frame
-
--- Sonido
-local sound = Instance.new("Sound")
-sound.SoundId = "rbxassetid://123456789"
-sound.Volume = 0.5
-sound.Parent = Frame
-
--- Contenedor de botones
-local buttons = {
-    "Inicio",
-    "Información del Jugador",
-    "Skin del Jugador",
-    "Aimbot",
-    "Espiar Jugadores",
-    "Velocidad"
+-- CONFIGURACIÓN
+local Settings = {
+    ESPPlayers = false,
+    ESPMonsters = false,
+    ESPObjects = false,
+    Aimbot = false,
+    ShowNames = true,
+    ShowDistance = true,
+    FullBright = false,
+    AntiLag = false,
+    FPS = true
 }
 
-local states = {}
-local buttonObjects = {}
+-- ELIMINAR GUI ANTERIOR
+local old = PlayerGui:FindFirstChild("ANGXXL-HUB")
+if old then old:Destroy() end
 
-local function createButton(name, index)
+-- COLORES
+local Purple = Color3.fromRGB(145,65,210)
+local Dark = Color3.fromRGB(17,17,24)
+local Panel = Color3.fromRGB(27,27,38)
+local White = Color3.fromRGB(245,245,250)
+
+-- SCREEN GUI
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "ANGXXL-HUB"
+Gui.ResetOnSpawn = false
+Gui.Parent = PlayerGui
+
+-- BOTÓN FLOTANTE
+local Float = Instance.new("TextButton")
+Float.Size = UDim2.fromOffset(55,55)
+Float.Position = UDim2.new(0,15,0.5,0)
+Float.BackgroundColor3 = Purple
+Float.Text = "A"
+Float.TextColor3 = White
+Float.TextSize = 25
+Float.Font = Enum.Font.GothamBold
+Float.Parent = Gui
+
+Instance.new("UICorner",Float).CornerRadius =
+    UDim.new(1,0)
+
+-- VENTANA
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(310,350)
+Main.Position = UDim2.new(0.5,-155,0.5,-175)
+Main.BackgroundColor3 = Dark
+Main.Visible = false
+Main.Parent = Gui
+
+Instance.new("UICorner",Main).CornerRadius =
+    UDim.new(0,12)
+
+local Border = Instance.new("UIStroke")
+Border.Color = Purple
+Border.Thickness = 2
+Border.Parent = Main
+
+-- TÍTULO
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,-45,0,45)
+Title.BackgroundTransparency = 1
+Title.Text = "ANGXXL-HUB V5.0"
+Title.TextColor3 = Purple
+Title.TextSize = 19
+Title.Font = Enum.Font.GothamBold
+Title.Parent = Main
+
+-- CERRAR
+local Close = Instance.new("TextButton")
+Close.Size = UDim2.fromOffset(35,35)
+Close.Position = UDim2.new(1,-40,0,5)
+Close.BackgroundColor3 = Color3.fromRGB(170,45,65)
+Close.Text = "X"
+Close.TextColor3 = White
+Close.Font = Enum.Font.GothamBold
+Close.Parent = Main
+
+Instance.new("UICorner",Close)
+
+-- CONTENEDOR
+local Content = Instance.new("Frame")
+Content.Position = UDim2.fromOffset(10,55)
+Content.Size = UDim2.new(1,-20,1,-65)
+Content.BackgroundTransparency = 1
+Content.Parent = Main
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0,7)
+Layout.Parent = Content
+
+-- BOTONES DE OPCIONES
+local function AddToggle(name,key)
     local Button = Instance.new("TextButton")
-    Button.Name = name .. "Button"
-    Button.Size = UDim2.new(1, -24, 0, 34)
-    Button.Position = UDim2.fromOffset(12, 50 + (index-1)*39)
-    Button.BackgroundColor3 = Color3.fromRGB(55, 35, 75)
-    Button.TextColor3 = Color3.new(1, 1, 1)
+    Button.Size = UDim2.new(1,0,0,36)
+    Button.BackgroundColor3 = Panel
+    Button.TextColor3 = White
     Button.TextSize = 13
     Button.Font = Enum.Font.Gotham
-    Button.Text = name .. " | OFF"
-    Button.Parent = Frame
+    Button.Parent = Content
 
-    Instance.new("UICorner", Button).CornerRadius =
-        UDim.new(0, 7)
+    Instance.new("UICorner",Button)
+
+    local function Update()
+        Button.Text = name .. ": " ..
+            (Settings[key] and "ACTIVADO" or "DESACTIVADO")
+    end
+
+    Update()
+
+    Button.MouseButton1Click:Connect(function()
+        Settings[key] = not Settings[key]
+        Update()
+    end)
 
     return Button
 end
 
--- Crear botones
-for i, name in ipairs(buttons) do
-    states[name] = false
-    buttonObjects[name] = createButton(name, i)
+-- SECCIONES
+AddToggle("ESP Personas","ESPPlayers")
+AddToggle("ESP Monstruos","ESPMonsters")
+AddToggle("ESP Objetos","ESPObjects")
+AddToggle("Aimbot autorizado","Aimbot")
+AddToggle("Mostrar nombres","ShowNames")
+AddToggle("Mostrar distancia","ShowDistance")
+AddToggle("FullBright","FullBright")
+AddToggle("AntiLag","AntiLag")
+AddToggle("Contador FPS","FPS")
+
+-- ANIMACIÓN
+local function Open()
+    Main.Visible = true
+    Main.Size = UDim2.fromOffset(250,290)
+
+    TweenService:Create(
+        Main,
+        TweenInfo.new(0.25,Enum.EasingStyle.Back),
+        {Size=UDim2.fromOffset(310,350)}
+    ):Play()
 end
 
--- Opción Anclativa ON/OFF
-local function toggle(name, callback)
-    local button = buttonObjects[name]
-
-    button.Activated:Connect(function()
-        states[name] = not states[name]
-
-        button.Text = name ..
-            (states[name] and " | ✔ ON" or " | ✖ OFF")
-
-        sound:Play()
-
-        if callback then
-            callback(states[name])
-        end
-    end)
+local function CloseWindow()
+    Main.Visible = false
 end
 
--- Inicio
-toggle("Inicio", function(enabled)
-    print("ANGXXL-HUB:", enabled and "Activado" or "Desactivado")
-end)
-
--- Información del jugador
-toggle("Información del Jugador", function(enabled)
-    if not enabled then return end
-
-    local character = player.Character
-    local humanoid = character and
-        character:FindFirstChildOfClass("Humanoid")
-
-    print("----- INFORMACIÓN -----")
-    print("Nombre:", player.Name)
-    print("Nombre visible:", player.DisplayName)
-    print("Salud:", humanoid and humanoid.Health or "No disponible")
-    print("Usuario ID:", player.UserId)
-end)
-
--- Skin del jugador
-toggle("Skin del Jugador", function(enabled)
-    if not enabled then return end
-
-    local character = player.Character
-    if character then
-        print("Skin actual:")
-        for _, item in ipairs(character:GetChildren()) do
-            print(item.Name, item.ClassName)
-        end
+Float.MouseButton1Click:Connect(function()
+    if Main.Visible then
+        CloseWindow()
+    else
+        Open()
     end
 end)
 
--- Aimbot
-toggle("Aimbot", function(enabled)
-    print("Aimbot:", enabled and "ON" or "OFF")
-    print("Función de asistencia pendiente.")
-end)
+Close.MouseButton1Click:Connect(CloseWindow)
 
--- Espiar jugadores
-toggle("Espiar Jugadores", function(enabled)
-    print("Marcadores:", enabled and "ON" or "OFF")
-    print("ESP específico pendiente.")
-end)
+-- ARRASTRAR VENTANA
+local dragging = false
+local dragStart
+local startPos
 
--- Velocidad
-toggle("Velocidad", function(enabled)
-    local character = player.Character
-    local humanoid = character and
-        character:FindFirstChildOfClass("Humanoid")
-
-    if humanoid then
-        humanoid.WalkSpeed = enabled and 80 or 16
+Title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = Main.Position
     end
 end)
 
--- Animación de entrada
-Frame.Size = UDim2.fromOffset(0, 0)
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
+    ) then
+        local delta = input.Position-dragStart
+        Main.Position = UDim2.new(
+            startPos.X.Scale,startPos.X.Offset+delta.X,
+            startPos.Y.Scale,startPos.Y.Offset+delta.Y
+        )
+    end
+end)
 
-TweenService:Create(
-    Frame,
-    TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-    {Size = UDim2.fromOffset(290, 300)}
-):Play()
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
 
-print("ANGXXL-HUB ejecutado correctamente.")
+-- FPS
+local FPSLabel = Instance.new("TextLabel")
+FPSLabel.Size = UDim2.fromOffset(110,25)
+FPSLabel.Position = UDim2.new(1,-120,0,10)
+FPSLabel.BackgroundTransparency = 1
+FPSLabel.TextColor3 = White
+FPSLabel.Parent = Gui
+
+local frames = 0
+local last = os.clock()
+
+RunService.RenderStepped:Connect(function()
+    frames += 1
+
+    if os.clock()-last >= 1 then
+        FPSLabel.Text = Settings.FPS and
+            ("FPS: "..frames) or ""
+        frames = 0
+        last = os.clock()
+    end
+end)
+
+-- FULLBRIGHT
+local function UpdateLighting()
+    if Settings.FullBright then
+        Lighting.Brightness = 3
+        Lighting.ClockTime = 14
+        Lighting.GlobalShadows = false
+    else
+        Lighting.GlobalShadows = true
+    end
+end
+
+-- AVISO DE FUNCIONES
+-- ESP y AIMBOT requieren integración específica
+-- con experiencias propias o autorizadas.
+-- Los botones son controles de configuración,
+-- no implementan todavía esas funciones.
+-- Guardado persistente requiere almacenamiento autorizado.
+
+print("ANGXXL-HUB V5.0 cargado")
