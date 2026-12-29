@@ -1,93 +1,55 @@
 
 --==================================================
--- RAYFIELD RIFLE - AUTO SHOOT
--- SIN AUTO ASSIST
+-- ANGELHUB - RAYFIELD RIFLE
+-- Character Info | FPS | Config
+-- SIN AUTO SHOOT | SIN AUTO ASSIST
 --==================================================
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local LP = Players.LocalPlayer
-local Camera = workspace.CurrentCamera
 
+-- VARIABLES
 local AutoAim = false
-local AutoShoot = false
 local TeamCheck = true
 local AimPart = "Head"
 local AimFOV = 120
 
-local function getTarget()
-    local closest = nil
-    local shortest = AimFOV
-
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LP then
-            local char = player.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            local part = char and char:FindFirstChild(AimPart)
-
-            local sameTeam = TeamCheck
-                and LP.Team ~= nil
-                and player.Team == LP.Team
-
-            if hum and hum.Health > 0 and part and not sameTeam then
-                local pos, visible =
-                    Camera:WorldToViewportPoint(part.Position)
-
-                if visible then
-                    local center = Camera.ViewportSize / 2
-                    local distance = (
-                        Vector2.new(pos.X, pos.Y) - center
-                    ).Magnitude
-
-                    if distance < shortest then
-                        shortest = distance
-                        closest = part
-                    end
-                end
-            end
-        end
-    end
-
-    return closest
-end
-
--- FOV
-local Circle = Drawing and Drawing.new("Circle")
-
-if Circle then
-    Circle.Color = Color3.fromRGB(255, 0, 0)
-    Circle.Thickness = 2
-    Circle.NumSides = 80
-    Circle.Filled = false
-end
-
-RunService.RenderStepped:Connect(function()
-    if Circle then
-        Circle.Position = Camera.ViewportSize / 2
-        Circle.Radius = AimFOV
-        Circle.Visible = AutoAim or AutoShoot
-    end
-end)
+local FPS = 0
+local Frames = 0
+local LastTime = os.clock()
 
 -- RAYFIELD
-Tab:CreateSection("AUTO SHOOT")
+local Rayfield = loadstring(game:HttpGet(
+    "https://sirius.menu/rayfield"
+))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "ANGELHUB | RIFLE",
+    LoadingTitle = "ANGELHUB",
+    LoadingSubtitle = "Rayfield Edition",
+    ConfigurationSaving = {
+        Enabled = false
+    },
+    KeySystem = false
+})
+
+local Tab = Window:CreateTab("RIFLE", 4483362458)
+local Info = Window:CreateTab("INFO PERSONAJE", 4483362458)
+local Config = Window:CreateTab("CONFIG", 4483362458)
+
+--==================================================
+-- RIFLE
+--==================================================
+
+Tab:CreateSection("AIM SETTINGS")
 
 Tab:CreateToggle({
     Name = "Auto Aim",
     CurrentValue = false,
     Callback = function(v)
         AutoAim = v
-        sound(v)
-    end
-})
-
-Tab:CreateToggle({
-    Name = "Auto Shoot",
-    CurrentValue = false,
-    Callback = function(v)
-        AutoShoot = v
-        sound(v)
     end
 })
 
@@ -118,7 +80,161 @@ Tab:CreateSlider({
     end
 })
 
-Tab:CreateParagraph({
-    Title = "AUTO SHOOT",
-    Content = "Auto Shoot requiere integración con el sistema de disparo del juego. Este módulo no dispara por sí solo."
+--==================================================
+-- INFO PERSONAJE
+--==================================================
+
+Info:CreateSection("PLAYER INFORMATION")
+
+local PlayerInfo = Info:CreateParagraph({
+    Title = "PERSONAJE",
+    Content = "Cargando..."
+})
+
+local function UpdateInfo()
+    local char = LP.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+
+    local health = hum and math.floor(hum.Health) or 0
+    local maxHealth = hum and math.floor(hum.MaxHealth) or 0
+    local speed = hum and hum.WalkSpeed or 0
+    local jump = hum and hum.JumpPower or 0
+
+    local position = root and root.Position
+    local coords = position and string.format(
+        "%.1f, %.1f, %.1f",
+        position.X, position.Y, position.Z
+    ) or "N/A"
+
+    PlayerInfo:Set({
+        Title = "PERSONAJE",
+        Content = "Nombre: " .. LP.Name ..
+        "\nDisplay: " .. LP.DisplayName ..
+        "\nUser ID: " .. LP.UserId ..
+        "\nVida: " .. health .. "/" .. maxHealth ..
+        "\nVelocidad: " .. speed ..
+        "\nSalto: " .. jump ..
+        "\nEquipo: " .. (LP.Team and LP.Team.Name or "Ninguno") ..
+        "\nCoordenadas: " .. coords ..
+        "\nEstado: " .. (hum and hum.Health > 0 and "VIVO" or "ELIMINADO")
+    })
+end
+
+--==================================================
+-- FPS
+--==================================================
+
+Info:CreateSection("PERFORMANCE")
+
+local FPSInfo = Info:CreateParagraph({
+    Title = "FPS",
+    Content = "Calculando..."
+})
+
+RunService.RenderStepped:Connect(function()
+    Frames = Frames + 1
+
+    local now = os.clock()
+    if now - LastTime >= 1 then
+        FPS = Frames
+        Frames = 0
+        LastTime = now
+
+        FPSInfo:Set({
+            Title = "FPS ACTUALES",
+            Content = tostring(FPS) .. " FPS"
+        })
+
+        UpdateInfo()
+    end
+end)
+
+--==================================================
+-- CONFIGURACION
+--==================================================
+
+Config:CreateSection("CONFIG MANAGER")
+
+local function GetConfig()
+    return {
+        AutoAim = AutoAim,
+        TeamCheck = TeamCheck,
+        AimPart = AimPart,
+        AimFOV = AimFOV
+    }
+end
+
+local function SaveConfig()
+    if not writefile then
+        warn("Tu ejecutor no soporta guardar archivos")
+        return
+    end
+
+    local data = game:GetService("HttpService"):JSONEncode(GetConfig())
+
+    writefile("AngelHub_Config.json", data)
+end
+
+local function LoadConfig()
+    if not readfile or not isfile then
+        warn("Tu ejecutor no soporta cargar archivos")
+        return
+    end
+
+    if not isfile("AngelHub_Config.json") then
+        warn("No existe una configuración guardada")
+        return
+    end
+
+    local data = game:GetService("HttpService"):JSONDecode(
+        readfile("AngelHub_Config.json")
+    )
+
+    AutoAim = data.AutoAim == true
+    TeamCheck = data.TeamCheck ~= false
+    AimPart = data.AimPart or "Head"
+    AimFOV = data.AimFOV or 120
+
+    Rayfield:Notify({
+        Title = "ANGELHUB",
+        Content = "Configuración cargada",
+        Duration = 3
+    })
+end
+
+Config:CreateButton({
+    Name = "SAVE CONFIG",
+    Callback = SaveConfig
+})
+
+Config:CreateButton({
+    Name = "LOAD CONFIG",
+    Callback = LoadConfig
+})
+
+Config:CreateButton({
+    Name = "RESET CONFIG",
+    Callback = function()
+        AutoAim = false
+        TeamCheck = true
+        AimPart = "Head"
+        AimFOV = 120
+
+        Rayfield:Notify({
+            Title = "ANGELHUB",
+            Content = "Valores restaurados",
+            Duration = 3
+        })
+    end
+})
+
+--==================================================
+-- FIN ANGELHUB
+--==================================================
+
+Rayfield:Notify({
+    Title = "ANGELHUB",
+    Content = "Sistema iniciado correctamente",
+    Duration = 5
 })
