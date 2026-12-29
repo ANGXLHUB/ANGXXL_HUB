@@ -1,0 +1,369 @@
+
+--==================================================
+-- RAYFIELD RIFLE
+-- BLUE / RED EDITION
+--==================================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- CLEANUP
+if _G.RayfieldRifleCleanup then
+    pcall(_G.RayfieldRifleCleanup)
+end
+
+local connections = {}
+local noclip = false
+local fly = false
+local infiniteJump = false
+local esp = false
+local aimAssist = false
+local flySpeed = 50
+local aimFOV = 120
+local espObjects = {}
+local bodyVelocity, bodyGyro
+
+local function connect(signal, callback)
+    local c = signal:Connect(callback)
+    table.insert(connections, c)
+    return c
+end
+
+local function sound(enabled)
+    local s = Instance.new("Sound")
+    s.SoundId = enabled
+        and "rbxassetid://9118823105"
+        or "rbxassetid://9118828562"
+    s.Volume = 0.5
+    s.Parent = SoundService
+    s:Play()
+    Debris:AddItem(s, 3)
+end
+
+local function character()
+    return LP.Character
+end
+
+local function humanoid()
+    local c = character()
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+local function root()
+    local c = character()
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+-- CLEANUP FUNCTION
+local function cleanup()
+    noclip = false
+    fly = false
+    infiniteJump = false
+    aimAssist = false
+    esp = false
+
+    if bodyVelocity then bodyVelocity:Destroy() end
+    if bodyGyro then bodyGyro:Destroy() end
+
+    for _, c in ipairs(connections) do
+        pcall(function() c:Disconnect() end)
+    end
+
+    for _, obj in pairs(espObjects) do
+        pcall(function() obj:Destroy() end)
+    end
+end
+
+_G.RayfieldRifleCleanup = cleanup
+
+-- RAYFIELD
+local Rayfield = loadstring(game:HttpGet(
+    "https://sirius.menu/rayfield"
+))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "RAYFIELD RIFLE",
+    LoadingTitle = "RAYFIELD RIFLE",
+    LoadingSubtitle = "BLUE / RED EDITION",
+    ConfigurationSaving = {Enabled = false},
+    KeySystem = false
+})
+
+local Tab = Window:CreateTab("Principal", 4483362458)
+
+-- MOVEMENT
+Tab:CreateSection("MOVIMIENTO")
+
+Tab:CreateToggle({
+    Name = "Noclip",
+    CurrentValue = false,
+    Callback = function(v)
+        noclip = v
+        sound(v)
+    end
+})
+
+connect(RunService.Stepped, function()
+    if noclip then
+        local c = character()
+        if c then
+            for _, p in ipairs(c:GetDescendants()) do
+                if p:IsA("BasePart") then
+                    p.CanCollide = false
+                end
+            end
+        end
+    end
+end)
+
+Tab:CreateSlider({
+    Name = "Speed",
+    Range = {1, 100},
+    Increment = 1,
+    CurrentValue = 16,
+    Callback = function(v)
+        local h = humanoid()
+        if h then h.WalkSpeed = v end
+    end
+})
+
+-- FLY
+Tab:CreateSlider({
+    Name = "Fly Speed",
+    Range = {10, 100},
+    Increment = 5,
+    CurrentValue = 50,
+    Callback = function(v)
+        flySpeed = v
+    end
+})
+
+Tab:CreateToggle({
+    Name = "Fly",
+    CurrentValue = false,
+    Callback = function(v)
+        fly = v
+        sound(v)
+
+        if bodyVelocity then bodyVelocity:Destroy() end
+        if bodyGyro then bodyGyro:Destroy() end
+        bodyVelocity = nil
+        bodyGyro = nil
+
+        if v then
+            local r = root()
+            local h = humanoid()
+            if not r or not h then return end
+
+            bodyVelocity = Instance.new("BodyVelocity")
+            bodyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+            bodyVelocity.Velocity = Vector3.zero
+            bodyVelocity.Parent = r
+
+            bodyGyro = Instance.new("BodyGyro")
+            bodyGyro.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+            bodyGyro.P = 1e4
+            bodyGyro.Parent = r
+        end
+    end
+})
+
+connect(RunService.Heartbeat, function()
+    if not fly or not bodyVelocity or not bodyGyro then return end
+
+    local r = root()
+    if not r then return end
+
+    local dir = Vector3.zero
+    local cam = workspace.CurrentCamera
+
+    if UIS:IsKeyDown(Enum.KeyCode.W) then
+        dir += cam.CFrame.LookVector
+    end
+    if UIS:IsKeyDown(Enum.KeyCode.S) then
+        dir -= cam.CFrame.LookVector
+    end
+    if UIS:IsKeyDown(Enum.KeyCode.A) then
+        dir -= cam.CFrame.RightVector
+    end
+    if UIS:IsKeyDown(Enum.KeyCode.D) then
+        dir += cam.CFrame.RightVector
+    end
+    if UIS:IsKeyDown(Enum.KeyCode.Space) then
+        dir += Vector3.yAxis
+    end
+    if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then
+        dir -= Vector3.yAxis
+    end
+
+    bodyVelocity.Velocity = dir.Magnitude > 0
+        and dir.Unit * flySpeed or Vector3.zero
+
+    bodyGyro.CFrame = cam.CFrame
+end)
+
+-- INFINITE JUMP
+Tab:CreateSection("JUMP")
+
+Tab:CreateToggle({
+    Name = "Infinite Jump",
+    CurrentValue = false,
+    Callback = function(v)
+        infiniteJump = v
+        sound(v)
+    end
+})
+
+connect(UIS.JumpRequest, function()
+    if infiniteJump then
+        local h = humanoid()
+        if h then
+            h:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+-- ESP
+Tab:CreateSection("ESP PERSONAJES")
+
+local function removeESP(p)
+    if espObjects[p] then
+        espObjects[p]:Destroy()
+        espObjects[p] = nil
+    end
+end
+
+local function createESP(p)
+    if p == LP or not esp then return end
+
+    removeESP(p)
+
+    local c = p.Character
+    if not c then return end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "RayfieldRifleESP"
+    highlight.FillColor = Color3.fromRGB(120, 0, 255)
+    highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+    highlight.FillTransparency = 0.45
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Adornee = c
+    highlight.Parent = c
+
+    espObjects[p] = highlight
+
+    local head = c:FindFirstChild("Head")
+    if head then
+        local gui = Instance.new("BillboardGui")
+        gui.Name = "RifleNameESP"
+        gui.Size = UDim2.fromOffset(180, 35)
+        gui.StudsOffset = Vector3.new(0, 2.5, 0)
+        gui.AlwaysOnTop = true
+        gui.Adornee = head
+        gui.Parent = head
+
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.fromScale(1, 1)
+        label.BackgroundTransparency = 1
+        label.Text = p.Name
+        label.TextColor3 = Color3.new(1, 1, 1)
+        label.TextStrokeTransparency = 0
+        label.TextScaled = true
+        label.Parent = gui
+    end
+end
+
+Tab:CreateToggle({
+    Name = "ESP Personajes",
+    CurrentValue = false,
+    Callback = function(v)
+        esp = v
+        sound(v)
+
+        if v then
+            for _, p in ipairs(Players:GetPlayers()) do
+                createESP(p)
+            end
+        else
+            for p in pairs(espObjects) do
+                removeESP(p)
+            end
+        end
+    end
+})
+
+connect(Players.PlayerAdded, function(p)
+    connect(p.CharacterAdded, function()
+        task.wait(1)
+        createESP(p)
+    end)
+end)
+
+connect(Players.PlayerRemoving, removeESP)
+
+for _, p in ipairs(Players:GetPlayers()) do
+    connect(p.CharacterAdded, function()
+        task.wait(1)
+        createESP(p)
+    end)
+end
+
+-- AIM ASSIST
+Tab:CreateSection("AIM ASSIST")
+
+Tab:CreateSlider({
+    Name = "FOV",
+    Range = {50, 300},
+    Increment = 10,
+    CurrentValue = 120,
+    Callback = function(v)
+        aimFOV = v
+    end
+})
+
+Tab:CreateToggle({
+    Name = "Aimbot Assist",
+    CurrentValue = false,
+    Callback = function(v)
+        aimAssist = v
+        sound(v)
+    end
+})
+
+-- VISUAL CIRCLE
+local circle = Drawing and Drawing.new("Circle")
+if circle then
+    circle.Color = Color3.fromRGB(255, 0, 0)
+    circle.Thickness = 2
+    circle.NumSides = 60
+    circle.Filled = false
+end
+
+connect(RunService.RenderStepped, function()
+    if circle then
+        circle.Visible = aimAssist
+        circle.Radius = aimFOV
+        circle.Position = Vector2.new(
+            Camera.ViewportSize.X / 2,
+            Camera.ViewportSize.Y / 2
+        )
+    end
+end)
+
+Tab:CreateSection("INFORMACIÓN")
+Tab:CreateParagraph({
+    Title = "RAYFIELD RIFLE",
+    Content = "Blue / Red Edition | Noclip | Fly | ESP | Aim Assist | Infinite Jump"
+})
+
+Rayfield:Notify({
+    Title = "RAYFIELD RIFLE",
+    Content = "Menu cargado correctamente",
+    Duration = 5
+})
