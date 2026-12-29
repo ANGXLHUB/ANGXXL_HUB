@@ -1,290 +1,124 @@
 
---========================================
---          ANGXXL-HUB V4.2
---========================================
+--====================================
+--       ANGXXL-HUB
+--====================================
 
 local Players = game:GetService("Players")
-local Lighting = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
-local UIS = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+local PlayerGui = player:WaitForChild("PlayerGui")
 
-local Player = Players.LocalPlayer
-local PlayerGui = Player:WaitForChild("PlayerGui")
-
--- LIMPIEZA
-local old = PlayerGui:FindFirstChild("ANGXXL-HUB")
-if old then old:Destroy() end
-
-pcall(function()
-    RunService:UnbindFromRenderStep("ANGXXL_FPS")
-end)
-
-local Settings = {
-    FullBright = false,
-    AntiLag = false,
-    FPS = true
-}
-
--- CONFIGURACIÓN ORIGINAL
-local original = {
-    Brightness = Lighting.Brightness,
-    ClockTime = Lighting.ClockTime,
-    GlobalShadows = Lighting.GlobalShadows
-}
-
--- GUI
-local gui = Instance.new("ScreenGui")
-gui.Name = "ANGXXL-HUB"
-gui.ResetOnSpawn = false
-gui.Parent = PlayerGui
-
-local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(320, 390)
-main.Position = UDim2.new(0.5, -160, 0.5, -195)
-main.BackgroundColor3 = Color3.fromRGB(20, 15, 30)
-main.BorderSizePixel = 0
-main.Parent = gui
-
-Instance.new("UICorner", main).CornerRadius =
-    UDim.new(0, 14)
-
-local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(135, 65, 210)
-stroke.Thickness = 2
-stroke.Parent = main
-
--- TÍTULO
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 48)
-title.BackgroundColor3 = Color3.fromRGB(90, 40, 150)
-title.Text = "ANGXXL-HUB V4.2"
-title.TextColor3 = Color3.new(1,1,1)
-title.TextSize = 19
-title.Font = Enum.Font.GothamBold
-title.Parent = main
-
-Instance.new("UICorner", title)
-
--- FPS
-local fpsLabel = Instance.new("TextLabel")
-fpsLabel.Position = UDim2.fromOffset(15, 58)
-fpsLabel.Size = UDim2.new(1, -30, 0, 28)
-fpsLabel.BackgroundTransparency = 1
-fpsLabel.TextColor3 = Color3.fromRGB(210,190,255)
-fpsLabel.Text = "FPS: Calculando..."
-fpsLabel.TextSize = 15
-fpsLabel.Font = Enum.Font.GothamBold
-fpsLabel.Parent = main
-
--- ESTADO
-local status = Instance.new("TextLabel")
-status.Position = UDim2.fromOffset(15, 85)
-status.Size = UDim2.new(1, -30, 0, 25)
-status.BackgroundTransparency = 1
-status.TextColor3 = Color3.fromRGB(170,170,170)
-status.Text = "Estado: Listo"
-status.TextSize = 12
-status.Font = Enum.Font.Gotham
-status.Parent = main
-
--- BOTONES
-local function createButton(name, y, callback)
-    local button = Instance.new("TextButton")
-    button.Position = UDim2.fromOffset(15, y)
-    button.Size = UDim2.new(1, -30, 0, 42)
-    button.BackgroundColor3 = Color3.fromRGB(65, 35, 100)
-    button.TextColor3 = Color3.new(1,1,1)
-    button.TextSize = 14
-    button.Font = Enum.Font.GothamBold
-    button.Text = name .. ": OFF"
-    button.AutoButtonColor = true
-    button.Parent = main
-
-    Instance.new("UICorner", button).CornerRadius =
-        UDim.new(0, 8)
-
-    local active = false
-
-    button.MouseButton1Click:Connect(function()
-        active = not active
-        button.Text = name .. (active and ": ON" or ": OFF")
-
-        button.BackgroundColor3 = active
-            and Color3.fromRGB(115, 55, 175)
-            or Color3.fromRGB(65, 35, 100)
-
-        callback(active)
-    end)
-
-    return button
+-- Eliminar interfaz anterior
+local old = PlayerGui:FindFirstChild("GUI")
+if old then
+    old:Destroy()
 end
 
--- FPS EN TIEMPO REAL
-local frames = 0
-local elapsed = 0
+-- Interfaz
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "GUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = PlayerGui
 
-RunService:BindToRenderStep(
-    "ANGXXL_FPS",
-    Enum.RenderPriority.Last.Value,
-    function(dt)
-        frames += 1
-        elapsed += dt
+-- Ventana principal
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.fromOffset(280, 260)
+Frame.Position = UDim2.new(0.5, -140, 0.5, -130)
+Frame.BackgroundColor3 = Color3.fromRGB(20, 15, 30)
+Frame.Parent = ScreenGui
 
-        if elapsed >= 1 then
-            if Settings.FPS then
-                fpsLabel.Text = "FPS: " .. frames
-            end
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 12)
+Corner.Parent = Frame
 
-            frames = 0
-            elapsed = 0
-        end
-    end
-)
+-- Título
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.BackgroundColor3 = Color3.fromRGB(110, 45, 180)
+Title.Text = "ANGXXL-HUB"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.TextSize = 20
+Title.Font = Enum.Font.GothamBold
+Title.Parent = Frame
 
--- FULL BRIGHT
-createButton("FULL BRIGHT", 120, function(active)
-    Settings.FullBright = active
+-- Sonido
+local sound = Instance.new("Sound")
+sound.SoundId = "rbxassetid://123456789"
+sound.Volume = 0.5
+sound.Parent = Frame
 
-    if active then
-        Lighting.Brightness = 3
-        Lighting.ClockTime = 14
-        Lighting.GlobalShadows = false
-        status.Text = "Estado: Full Bright activo"
-    else
-        Lighting.Brightness = original.Brightness
-        Lighting.ClockTime = original.ClockTime
-        Lighting.GlobalShadows = original.GlobalShadows
-        status.Text = "Estado: Iluminación restaurada"
-    end
-end)
+-- Crear botones
+local buttons = {
+    "Inicio",
+    "Información del Jugador",
+    "Skin del Jugador",
+    "Aimbot",
+    "Espiar Jugadores"
+}
 
--- ANTI LAG LOCAL
-local savedEffects = {}
+local function createButton(text, index)
+    local Button = Instance.new("TextButton")
+    Button.Name = text .. "Button"
+    Button.Size = UDim2.fromOffset(250, 32)
+    Button.Position = UDim2.fromOffset(15, 50 + (index - 1) * 39)
+    Button.BackgroundColor3 = Color3.fromRGB(55, 35, 75)
+    Button.TextColor3 = Color3.new(1, 1, 1)
+    Button.TextSize = 13
+    Button.Font = Enum.Font.Gotham
+    Button.Text = text
+    Button.Parent = Frame
 
-local function setEffects(active)
-    if active then
-        table.clear(savedEffects)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 7)
+    corner.Parent = Button
 
-        for _, obj in ipairs(workspace:GetDescendants()) do
-            if obj:IsA("ParticleEmitter")
-            or obj:IsA("Trail")
-            or obj:IsA("Beam")
-            or obj:IsA("Smoke")
-            or obj:IsA("Fire")
-            or obj:IsA("Sparkles") then
-
-                savedEffects[obj] = obj.Enabled
-                obj.Enabled = false
-            end
-        end
-    else
-        for obj, wasEnabled in pairs(savedEffects) do
-            if obj and obj.Parent then
-                obj.Enabled = wasEnabled
-            end
-        end
-
-        table.clear(savedEffects)
-    end
+    return Button
 end
 
-createButton("ANTI-LAG MOBILE", 170, function(active)
-    Settings.AntiLag = active
-    setEffects(active)
+local createdButtons = {}
 
-    status.Text = active
-        and "Estado: Efectos visuales reducidos"
-        or "Estado: Efectos restaurados"
+for i, name in ipairs(buttons) do
+    createdButtons[name] = createButton(name, i)
+end
+
+-- Inicio
+createdButtons["Inicio"].Activated:Connect(function()
+    sound:Play()
+    print("Bienvenido a ANGXXL-HUB")
 end)
 
--- INFORMACIÓN
-createButton("INFORMACIÓN", 220, function()
-    local character = Player.Character
+-- Información del jugador
+createdButtons["Información del Jugador"].Activated:Connect(function()
+    sound:Play()
+
+    local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
-    status.Text = "Jugador: " .. Player.Name
-    fpsLabel.Text = "Nivel: " ..
-        (humanoid and tostring(math.floor(humanoid.Health)) .. " HP"
-        or "Sin personaje")
+    local health = humanoid and humanoid.Health or 0
+
+    print("---- INFORMACIÓN ----")
+    print("Nombre: " .. player.Name)
+    print("DisplayName: " .. player.DisplayName)
+    print("Vida: " .. health)
+    print("Usuario: " .. player.UserId)
 end)
 
--- FPS ON/OFF
-createButton("MOSTRAR FPS", 270, function(active)
-    Settings.FPS = active
-    fpsLabel.Visible = active
-
-    status.Text = active
-        and "Estado: FPS activados"
-        or "Estado: FPS ocultos"
+-- Skin del jugador
+createdButtons["Skin del Jugador"].Activated:Connect(function()
+    sound:Play()
+    print("Información de apariencia:")
+    print("Nombre visual: " .. player.DisplayName)
 end)
 
--- MINIMIZAR
-local minimized = false
-
-local minimize = Instance.new("TextButton")
-minimize.Position = UDim2.new(1, -42, 0, 5)
-minimize.Size = UDim2.fromOffset(32, 32)
-minimize.BackgroundColor3 = Color3.fromRGB(55, 25, 85)
-minimize.Text = "-"
-minimize.TextColor3 = Color3.new(1,1,1)
-minimize.TextSize = 22
-minimize.Parent = main
-
-Instance.new("UICorner", minimize)
-
-minimize.MouseButton1Click:Connect(function()
-    minimized = not minimized
-
-    for _, obj in ipairs(main:GetChildren()) do
-        if obj ~= title and obj ~= minimize
-        and not obj:IsA("UICorner")
-        and not obj:IsA("UIStroke") then
-            obj.Visible = not minimized
-        end
-    end
-
-    main.Size = minimized
-        and UDim2.fromOffset(320, 48)
-        or UDim2.fromOffset(320, 390)
-
-    minimize.Text = minimized and "+" or "-"
+-- Aimbot: no implementado
+createdButtons["Aimbot"].Activated:Connect(function()
+    sound:Play()
+    print("Función no implementada.")
 end)
 
--- ARRASTRAR VENTANA
-local dragging = false
-local dragStart
-local startPos
-
-title.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true
-        dragStart = input.Position
-        startPos = main.Position
-    end
+-- Espiar jugadores: no implementado
+createdButtons["Espiar Jugadores"].Activated:Connect(function()
+    sound:Play()
+    print("Función no implementada.")
 end)
 
-UIS.InputChanged:Connect(function(input)
-    if dragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
-    ) then
-        local delta = input.Position - dragStart
-
-        main.Position = UDim2.new(
-            startPos.X.Scale,
-            startPos.X.Offset + delta.X,
-            startPos.Y.Scale,
-            startPos.Y.Offset + delta.Y
-        )
-    end
-end)
-
-UIS.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = false
-    end
-end)
-
-print("ANGXXL-HUB V4.2 iniciado")
+print("ANGXXL-HUB ejecutado correctamente.")
